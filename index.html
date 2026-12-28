@@ -82,7 +82,7 @@ const $=i=>document.getElementById(i),KEY='trip-portal-demo-1';
 const esc=s=>String(s??'').replace(/[&<>"']/g,c=>'&#'+c.charCodeAt(0)+';');
 const uid=()=>Math.random().toString(36).slice(2,10);
 const mk=(time,name,move,place,story='',q='',a='',done=false,stay=60,map='')=>({id:uid(),time,name,move,mins:+(move.match(/\d+/)||[0])[0],stay,place,map,story,q,a,done});
-const seed=()=>({title:'箱根家族旅行',role:'p',tab:'now',day:0,me:'chen',code:uid(),
+const seed=()=>({title:'箱根家族旅行',role:'p',tab:'now',day:0,me:'chen',code:uid(),tid:uid(),
  days:[{date:'2027-03-20',items:[
   mk('09:30','小田原站集合','各自前往','驗票口外','小田原以前是北條家的城下町。敵人想攻下這座城，可是傷透了腦筋。','從車站附近找找看，看得到城的天守嗎？','天氣好時，從車站附近就能看到小田原城。',true,30,'小田原駅'),
   mk('10:30','箱根湯本','電車約 15 分鐘','車站出口','「湯本」就是溫泉的起點。從這裡開始，路會一路往山上爬。','往山上的登山電車遇到陡坡，會怎麼前進？','它會改變行進方向，走「之」字形慢慢爬上去。',true,30,'箱根湯本駅'),
@@ -98,7 +98,7 @@ const seed=()=>({title:'箱根家族旅行',role:'p',tab:'now',day:0,me:'chen',c
  fams:[{id:'chen',name:'陳家',m:['爸爸','媽媽','小安']},{id:'lin',name:'林家',m:['阿公','阿嬤']},{id:'sato',name:'佐藤家',m:['健太','美咲','小櫻']},{id:'wang',name:'王家',m:['舅舅','舅媽']}],
  joined:['chen/0','chen/1','chen/2','lin/0','lin/1','sato/0','sato/1','sato/2'],
  call:null,notes:[{t:'山上比較冷，請多帶一件外套。'}],props:[{id:uid(),from:'林家',min:0,text:'阿嬤想在大涌谷多休息一下'}],post:'today'});
-let S;const load=d=>{try{S=d?.days?d:JSON.parse(localStorage.getItem(KEY))}catch{}if(!S?.days)S=seed();S.pool??=[];for(const x of[...S.days.flatMap(d=>d.items),...S.pool]){x.stay??=0;x.mins??=+(x.move?.match(/\d+/)||[0])[0];x.map??=''}};
+let S;const load=d=>{try{S=d?.days?d:JSON.parse(localStorage.getItem(KEY))}catch{}if(!S?.days)S=seed();S.pool??=[];S.tid??=uid();for(const x of[...S.days.flatMap(d=>d.items),...S.pool]){x.stay??=0;x.mins??=+(x.move?.match(/\d+/)||[0])[0];x.map??=''}};
 const save=()=>{try{localStorage.setItem(KEY,JSON.stringify(S))}catch{}};
 let undo=null,tt,pending=null;
 const toast=(t,u)=>{$('toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">復原</button>':'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)};
@@ -106,7 +106,9 @@ const act=(t,f)=>{const old=JSON.stringify(S);f();undo=old;save();draw();toast(t
 const mins=t=>+t.slice(0,2)*60+ +t.slice(3),hm=n=>String(n/60|0).padStart(2,'0')+':'+String(n%60).padStart(2,'0');
 const dt=s=>{const d=new Date(s+'T12:00');return `${d.getMonth()+1}/${d.getDate()}（${'日一二三四五六'[d.getDay()]}）`};
 const all=()=>S.days.flatMap((d,di)=>d.items.map((x,i)=>({x,di,i})));
-const next=()=>all().find(o=>!o.x.done),find=id=>all().find(o=>o.x.id===id);
+// 收到連結的參加者沒有「標記抵達」，所以集合時間過 30 分鐘就換下一站
+const past=o=>o.x.done||!!(S.from&&S.role==='p'&&Date.now()>new Date(S.days[o.di].date+'T'+o.x.time).getTime()+18e5);
+const next=()=>all().find(o=>!past(o)),find=id=>all().find(o=>o.x.id===id);
 const mem=()=>S.fams.flatMap(f=>f.m.map((n,i)=>({id:f.id+'/'+i,n,f})));
 const missing=()=>mem().filter(p=>S.joined.includes(p.id)&&!S.call?.here.includes(p.id));
 const map=x=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.map||x.name);
@@ -127,12 +129,31 @@ const parse=t=>{const L=t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),i=L.fi
   const n=l.match(/^#(\d+)\|/),v=(n?l.slice(n[0].length):l).split('|').map(x=>x.trim());if(v.length<2||!v[1])bad();const o=n&&get(+n[1]);
   to.push(cur={story:'',q:'',a:'',...(o||{}),id:o?o.id:'',time:v[0].padStart(v[0]?5:0,'0'),name:v[1],move:v[2]||'',mins:parseInt(v[3])||0,stay:parseInt(v[4])||0,place:v[5]||'',map:v[6]||''})}
  return j};
+// 行程分享代碼：TRIPS<1 壓縮｜0 未壓縮>-<base64url>-<FNV-1a 檢查碼>。欄位用陣列順序表示，新欄位只能加在最後。
+// 檢查碼只防缺字，不防竄改。不放人名、報到、點名和備用卡片。
+const SHARE_RE=/TRIPS([01])-([A-Za-z0-9_-]+)-([0-9a-f]{8})(?![A-Za-z0-9_-])/,SITE='https://toukichirou8374.github.io/family-trip-portal/';
+const fnv=t=>{let h=0x811c9dc5;for(let i=0;i<t.length;i++){h^=t.charCodeAt(i);h=Math.imul(h,0x01000193)>>>0}return h.toString(16).padStart(8,'0')};
+const b64=b=>{let t='';for(const x of b)t+=String.fromCharCode(x);return btoa(t).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'')},unb64=t=>Uint8Array.from(atob(t.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+const pipe=async(b,T)=>{const rd=new Blob([b]).stream().pipeThrough(new T('deflate-raw')).getReader(),out=[];let n=0;for(;;){const{done,value}=await rd.read();if(done)break;n+=value.length;if(n>5e5){rd.cancel();throw 0}out.push(value)}return new Uint8Array(await new Blob(out).arrayBuffer())};
+const trim0=a=>{while(a.length&&(a.at(-1)===''||a.at(-1)===0))a.pop();return a};
+const encodeTrip=async st=>{const d=[1,S.tid,Date.now(),S.title,S.days.map(d=>[d.date,...d.items.map(x=>trim0([x.time,x.name,x.move,x.mins,x.stay,x.place,x.map,x.done?1:0,...(st?[x.story,x.q,x.a]:[])]))]),S.notes.slice(0,5).map(n=>n.t)];
+ const raw=new TextEncoder().encode(JSON.stringify(d));let v=0,b=raw;try{b=await pipe(raw,CompressionStream);v=1}catch{}const t=b64(b);return `TRIPS${v}-${t}-${fnv(t)}`};
+const decodeTrip=async t=>{const m=SHARE_RE.exec(t);if(!m||m[2].length>6e4)throw '行程連結不完整，請主辦人重新傳一次。';if(fnv(m[2])!==m[3])throw '行程連結有缺字，請主辦人重新傳一次。';
+ let d;try{let b=unb64(m[2]);if(m[1]==='1')b=await pipe(b,DecompressionStream);d=JSON.parse(new TextDecoder().decode(b))}catch{throw '讀不出這份行程。請更新手機瀏覽器，或請主辦人重新傳一次。'}
+ const[v,tid,at,title,days,notes]=Array.isArray(d)?d:[],num=x=>Math.min(1439,Math.max(0,Math.round(+x||0)));
+ if(!(v>=1)||!tid||!Array.isArray(days)||!days.length||days.some(d=>!Array.isArray(d)||!/^\d{4}-\d\d-\d\d$/.test(d[0])||isNaN(new Date(d[0]+'T12:00'))||d.slice(1).some(x=>!Array.isArray(x)||!/^([01]\d|2[0-3]):[0-5]\d$/.test(x[0])||!x[1])))throw '這份行程的內容不正確，請主辦人重新傳一次。';
+ return{tid:String(tid),at:+at||0,title:String(title||'家族旅行'),notes:(Array.isArray(notes)?notes:[]).map(t=>({t:String(t)})),days:days.map(([date,...a])=>({date,items:a.map(x=>({id:uid(),time:x[0],name:String(x[1]),move:String(x[2]??''),mins:num(x[3]),stay:num(x[4]),place:String(x[5]??''),map:String(x[6]??''),done:x[7]===1,story:String(x[8]??''),q:String(x[9]??''),a:String(x[10]??'')}))}))}};
+let incoming=null;
+const receive=async t=>{try{incoming=await decodeTrip(t)}catch(x){return open(`<h2>打不開這份行程</h2><p>${esc(typeof x==='string'?x:'請主辦人重新傳一次。')}</p><button data-a="close" style="margin-top:14px">關閉</button>`)}
+ const i=incoming,same=i.tid===S.tid,old=same&&S.at>i.at,w=new Date(i.at);
+ open(`<p class="tag">${same?'行程更新':'收到行程'}</p><h2>${esc(i.title)}</h2><p class="s">${w.getMonth()+1}/${w.getDate()} ${hm(w.getHours()*60+w.getMinutes())} 產生</p>${old?'<p class="err">這份比手機上的行程舊，確定要換回去嗎？</p>':''}${i.days.map(d=>`<h3 style="margin-top:16px">${dt(d.date)}</h3>${d.items.map(x=>`<p><b>${esc(x.time)}</b> ${esc(x.name)}${x.place?`<span class="s">　集合：${esc(x.place)}</span>`:''}</p>`).join('')}`).join('')}<p class="s" style="margin-top:12px">會取代這支手機上現在的行程。</p>`+foot('recvok','',same?'更新行程':'放進我的手機'))};
+const fromHash=()=>{const h=location.hash;if(!/^#TRIPS/.test(h))return;try{history.replaceState(null,'',location.pathname+location.search)}catch{}receive(h)};
 const FK=['time','name','move','mins','stay','place','map','story','q','a'];
 const note=t=>S.notes.unshift({t});
 const storyBox=x=>x.story?`<div class="story"><p>${esc(x.story)}</p>${x.q?`<p style="margin-top:8px"><b>小任務：</b>${esc(x.q)}</p>`:''}${x.a?`<details><summary>看答案</summary>${esc(x.a)}</details>`:''}</div>`:'';
 
 const V={
-now(){const n=next(),h=S.role==='h',last=all().filter(o=>o.x.done).pop(),f=S.fams.find(f=>f.id===S.me);
+now(){const n=next(),h=S.role==='h',last=all().filter(past).pop(),f=S.fams.find(f=>f.id===S.me);
  const mine=f.m.map((_,i)=>f.id+'/'+i).filter(i=>S.joined.includes(i)),ok=S.call&&mine.length&&mine.every(i=>S.call.here.includes(i));
  return `${S.call?`<div class="call"><div class="w r sb"><div><h3>${h?`點名中，還差 ${missing().length} 人`:ok?`${esc(f.name)}已點到`:'開始點名了'}</h3><p>${h?'請大家用相機掃 QR':ok?'可以放心等出發':'用手機相機掃主辦人的 QR'}</p></div>${h?'<button data-a="tab" data-v="call">看點名</button>':ok?'':'<button data-a="scan" data-v="call">模擬掃 QR</button>'}</div></div>`:''}
  <div class="next"><div class="w">${n?`<p>下一站・${dt(S.days[n.di].date)}</p><h2>${esc(n.x.name)}</h2><div class="meet"><span>集合時間</span><span>集合地點</span><b class="tm">${esc(n.x.time)}</b><b>${esc(n.x.place||'還沒決定')}</b></div><p class="go">${esc([n.x.mins&&mins(n.x.time)>=n.x.mins?`最晚 ${hm(mins(n.x.time)-n.x.mins)} 出發`:'',n.x.move].filter(Boolean).join('・'))}</p><div class="r"><a href="${esc(map(n.x))}" target="_blank" rel="noopener">開啟地圖</a>${h?`<button class="y" data-a="arrive" data-v="${n.x.id}">標記已抵達</button>`:''}</div>`:'<h2>旅程完成，辛苦了！</h2>'}</div></div>
@@ -141,9 +162,9 @@ now(){const n=next(),h=S.role==='h',last=all().filter(o=>o.x.done).pop(),f=S.fam
  ${h?'':`<section><h2>有事想說？</h2><p>想休息、想改行程，都可以先向主辦人提議。</p><button data-a="propose">提議變更</button></section>`}
  ${last&&last.x.story?`<section><p class="tag">剛解鎖的故事</p><h2>${esc(last.x.name)}</h2>${storyBox(last.x)}</section>`:''}</div>`},
 plan(){const h=S.role==='h',d=S.days[S.day],n=next(),a=d.items;return `<div class="w"><section><div class="r sb"><h2>行程卡</h2>${h?'<div class="r"><button data-a="trip">旅行設定</button><button class="y" data-a="tab" data-v="more">請 AI 整理行程</button></div>':''}</div><div class="r">${S.days.map((x,i)=>`<button data-a="day" data-v="${i}" class="${i===S.day?'p':''}">第 ${i+1} 天 ${dt(x.date)}</button>`).join('')}</div>
- <div>${a.map((x,i)=>{const late=i&&need(a,i)>mins(x.time);return `${i||h||x.move?`<div class="ln"><span>${esc(x.move||'交通未填')}</span>${h?`<button data-a="ins" data-v="${i}" aria-label="在${esc(x.name)}前面插入卡片">插入卡片</button>`:''}${late&&h?`<span class="err">時間不夠，最快 ${need(a,i)>1439?'隔天':hm(need(a,i))} 才會到</span>`:''}</div>`:''}<article class="it ${x.done?'d':n?.x===x?'n':''}"><time>${esc(x.time)}</time><div>${n?.x===x?'<span class="tag">下一站</span>':''}<h3>${esc(x.name)}</h3><p class="at"><span>集合</span> ${esc(x.place||'還沒決定')}</p>${x.stay?`<p class="s">停留 ${x.stay} 分鐘</p>`:''}
+ <div>${a.map((x,i)=>{const late=i&&need(a,i)>mins(x.time);return `${i||h||x.move?`<div class="ln"><span>${esc(x.move||'交通未填')}</span>${h?`<button data-a="ins" data-v="${i}" aria-label="在${esc(x.name)}前面插入卡片">插入卡片</button>`:''}${late&&h?`<span class="err">時間不夠，最快 ${need(a,i)>1439?'隔天':hm(need(a,i))} 才會到</span>`:''}</div>`:''}<article class="it ${past({x,di:S.day})?'d':n?.x===x?'n':''}"><time>${esc(x.time)}</time><div>${n?.x===x?'<span class="tag">下一站</span>':''}<h3>${esc(x.name)}</h3><p class="at"><span>集合</span> ${esc(x.place||'還沒決定')}</p>${x.stay?`<p class="s">停留 ${x.stay} 分鐘</p>`:''}
  ${h?`<div class="r" style="margin-top:6px"><button data-a="delay" data-v="${x.id}">改時間</button><button data-a="edit" data-v="${x.id}">編輯</button><button class="t" data-a="up" data-v="${x.id}" ${i?'':'disabled'} aria-label="${esc(x.name)}往前移">往前</button><button class="t" data-a="down" data-v="${x.id}" ${i<a.length-1?'':'disabled'} aria-label="${esc(x.name)}往後移">往後</button><button class="t" data-a="unlink" data-v="${x.id}">拆下</button></div>`:''}
- ${x.story?(x.done||h?`<details><summary>${h?'看故事':'故事已解鎖'}</summary>${storyBox(x)}</details>`:''):''}</div></article>`}).join('')||'<p>這天還沒有行程卡。</p>'}
+ ${x.story?(past({x,di:S.day})||h?`<details><summary>${h?'看故事':'故事已解鎖'}</summary>${storyBox(x)}</details>`:''):''}</div></article>`}).join('')||'<p>這天還沒有行程卡。</p>'}
  ${h?`<div class="ln"><button class="p" style="margin:0" data-a="ins" data-v="${a.length}">接上卡片</button></div>`:''}</div></section>
  ${h?`<section><div class="r sb"><h2>備用卡片</h2><button data-a="edit" data-v="">做新卡片</button></div><p class="s">還沒決定的點子先放這裡，想去時再接進行程。</p><div class="pool">${S.pool.map(x=>`<article><h3>${esc(x.name)}</h3><p class="s">${esc([x.move,x.stay?`停留 ${x.stay} 分鐘`:''].filter(Boolean).join('・'))}</p><div class="r" style="margin-top:8px"><button class="p" data-a="link" data-v="${x.id}|${a.length}">接到這天</button><button data-a="edit" data-v="${x.id}">編輯</button></div></article>`).join('')||'<p>目前沒有備用卡片。</p>'}</div></section>`:''}</div>`},
 call(){const h=S.role==='h';if(!h){const f=S.fams.find(f=>f.id===S.me),j=f.m.filter((_,i)=>S.joined.includes(f.id+'/'+i));
@@ -155,7 +176,7 @@ call(){const h=S.role==='h';if(!h){const f=S.fams.find(f=>f.id===S.me),j=f.m.fil
  ${S.call?`<div class="r" style="gap:20px;align-items:end"><span class="num">${tot-miss.length}/${tot}</span><p>${miss.length?'還差：'+esc(miss.map(p=>p.f.name+p.n).join('、')):'全員到齊，可以出發！'}</p></div><div class="qr">${qr('DEMO rollcall '+S.call.code)}</div><p class="s" style="text-align:center">把這個畫面給大家用相機掃。每次點名都會換新的 QR。</p>`:'<p>按下開始後，這裡會出現 QR。大家用手機相機掃描，就會記錄點到。</p>'}</section>
  ${S.call?`<section><h2>幫忙代點</h2><p class="s">沒有手機的人，直接按名字。</p>${S.fams.map(f=>{const ps=mem().filter(p=>p.f===f&&S.joined.includes(p.id));return ps.length?`<div><h3 style="margin-bottom:6px">${esc(f.name)}</h3><div class="fam">${ps.map(p=>`<button data-a="here" data-v="${p.id}" aria-pressed="${S.call.here.includes(p.id)}">${esc(p.n)}</button>`).join('')}</div></div>`:''}).join('')}</section>`:''}
  <section><h2>報到狀況</h2><p>${tot} 人參加，共邀請 ${mem().length} 人</p>${S.fams.map(f=>{const j=f.m.filter((_,i)=>S.joined.includes(f.id+'/'+i));return `<div class="r sb"><b>${esc(f.name)}</b><span>${j.length?esc(j.join('、')):'<span class="tag">尚未報到</span>'}</span></div>`}).join('')}<details><summary>顯示報到 QR</summary><div class="qr">${qr('DEMO checkin '+S.code)}</div><button style="margin-top:12px" data-a="newqr">換一組新 QR</button><p class="s">正式版換新後，舊的 QR 會立即失效。</p></details></section></div>`},
-post(){const P={today:'今日行程',call:'集合點名',change:'最新聯絡',join:'報到邀請',full:'完整行程'};return `<div class="w"><section><h2>LINE 貼文</h2><div class="r">${Object.entries(P).map(([k,v])=>`<button data-a="post" data-v="${k}" class="${S.post===k?'p':''}">${v}</button>`).join('')}</div><label for="ptxt">內容可以直接修改</label><textarea id="ptxt">${esc(post(S.post))}</textarea><button class="p" data-a="copy" data-v="ptxt">複製貼文</button></section></div>`},
+post(){const P={today:'今日行程',call:'集合點名',change:'最新聯絡',join:'報到邀請',full:'完整行程'};return `<div class="w"><section><h2>LINE 貼文</h2><div class="r">${Object.entries(P).map(([k,v])=>`<button data-a="post" data-v="${k}" class="${S.post===k?'p':''}">${v}</button>`).join('')}</div><label for="ptxt">內容可以直接修改</label><textarea id="ptxt">${esc(post(S.post))}</textarea><button class="p" data-a="copy" data-v="ptxt">複製貼文</button></section><section><h2>把行程傳給家人</h2><p>產生一個連結，家人在 LINE 點開，整套行程就會放進他們的手機。</p><button class="y" data-a="share">產生行程連結</button><p class="s">行程有變更時，再傳一次新的連結，他們點開就會更新。</p></section></div>`},
 more(){return `<div class="w"><section><h2>請 AI 整理行程</h2><ol class="steps"><li>先和 Claude 自由聊想去哪裡</li><li>把下面產生的代碼貼進同一個對話</li><li>把 Claude 回覆的行程代碼貼回來</li></ol>
  <label for="mode">想做什麼？</label><select id="mode"><option value="new">把對話內容變成全新行程</option><option value="fix">修改這裡現有的行程</option></select><label for="wish">補充要求（可以不填）</label><input id="wish" placeholder="例如：有小小孩，行程不要太趕"><label class="c" style="margin-top:8px"><input type="checkbox" id="wst">也寫小故事（代碼會變長）</label><button class="y" data-a="aicopy">產生代碼並複製</button></section>
  <section><h2>貼回行程代碼</h2><label for="aiin">Claude 回覆的內容，整段貼上就好</label><textarea id="aiin" class="sm"></textarea><button class="p" data-a="aicheck">生成行程卡</button><p id="aierr" class="err" role="alert"></p></section>
@@ -207,6 +228,9 @@ edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:6
  scan(v){scan(v,S.me)},
  scanok(v){const id=$('sf').value,on=[...$('who').querySelectorAll(':checked')].map(e=>e.value);if(!on.length)return bad('請至少勾選一個人。');if(v==='call'&&!S.call)return bad('點名已經結束。');close();act(v==='join'?'報到完成，路上見！':'點到完成',()=>{S.me=id;const put=a=>[...a.filter(i=>!i.startsWith(id+'/')),...on];if(v==='join')S.joined=put(S.joined);else S.call.here=put(S.call.here)})},
  copy(v){copy($(v).value)},
+ async share(st){const s=st===true,code=await encodeTrip(s);S.at=Date.now();save();const u=(self===top&&/^https?:/.test(location.protocol)?location.origin+location.pathname:SITE)+'#'+code,n=next();
+  open(`<h2>行程連結</h2><textarea id="stxt" class="sm" readonly>${esc(`【${S.title}】行程\n${n?`下一次集合：${dt(S.days[n.di].date)} ${n.x.time} ${n.x.place||n.x.name}\n`:''}點連結把整套行程放進手機：\n${u}`)}</textarea><label class="c"><input type="checkbox" id="sst" ${s?'checked':''}>包含小故事（連結會變長）</label><div class="r"><button class="p" data-a="copy" data-v="stxt">複製，貼到 LINE</button><button data-a="close">關閉</button></div>${u.length<=1300?`<p style="margin:16px 0 8px">在旁邊的人可以直接掃：</p><div class="qr">${qr(u)}</div>`:'<p class="s" style="margin-top:12px">內容太長，不適合做成 QR，請用連結傳送。</p>'}<p class="s" style="margin-top:12px">拿到連結的人都看得到行程和聯絡事項。家人名字、報到和點名紀錄不會放進去。</p>`)},
+ recvok(){const i=incoming;close();act('行程已放進手機',()=>{if(i.tid!==S.tid){S.pool=[];S.joined=[]}Object.assign(S,{tid:i.tid,at:i.at,title:i.title,days:i.days,notes:i.notes,props:[],call:null,from:1,role:'p',tab:'now',day:0})});scrollTo(0,0)},
 aicopy(){const w=$('wish').value.trim(),fix=$('mode').value==='fix',st=$('wst').checked,c=v=>String(v??'').replace(/[|\s]+/g,' ').trim();
   const cards=[...all().map(o=>o.x),...S.pool];if(fix){S.aimap=cards.map(x=>x.id);save()}
   const row=x=>`#${cards.indexOf(x)+1}|`+[x.time,x.name,x.move,x.mins,x.stay,x.place,x.map].map(c).join('|').replace(/\|+$/,'');
@@ -232,19 +256,20 @@ TRIP2|${c(S.title)}
 ${S.days.map(d=>[`D|${d.date}`,...d.items.map(row)].join('\n')).join('\n')}
 SPARE
 ${S.pool.map(x=>row(x)+'\n').join('')}END`:''}`)},
- aicheck(){const t=$('aiin').value,e=$('aierr');e.textContent='';let j;try{j=parse(t)}catch(x){return e.textContent=typeof x==='string'?x:'讀不到行程代碼。請把 Claude 的回覆完整貼上。'}
+ aicheck(){const t=$('aiin').value,e=$('aierr');e.textContent='';if(/TRIPS[01]-/.test(t))return receive(t);let j;try{j=parse(t)}catch(x){return e.textContent=typeof x==='string'?x:'讀不到行程代碼。請把 Claude 的回覆完整貼上。'}
   const okT=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);if(!Array.isArray(j.days)||!j.days.length||j.days.some(d=>!/^\d{4}-\d\d-\d\d$/.test(d?.date)||isNaN(new Date(d.date+'T12:00'))||!Array.isArray(d.items)||d.items.some(x=>!x?.name||!okT(x.time))))return e.textContent='有日期、時間或名稱不完整，請讓 Claude 重新輸出一次。';
   const any=id=>find(id)?.x||S.pool.find(x=>x.id===id),seen=new Set(),conv=x=>{const o=x.id&&!seen.has(x.id)&&any(x.id),y={id:o?x.id:uid(),done:!!o?.done};seen.add(y.id);for(const k of FK)y[k]=k==='mins'||k==='stay'?Math.min(1439,Math.max(0,Math.round(+x[k]||0))):String(x[k]??'');if(!okT(y.time))y.time='12:00';return y};
   pending={title:String(j.title||S.title),days:j.days.map(d=>({date:d.date,items:d.items.map(conv).sort((a,b)=>mins(a.time)-mins(b.time))})).sort((a,b)=>a.date<b.date?-1:1),pool:(Array.isArray(j.spare)?j.spare:[]).filter(x=>x?.name).map(conv)};
   const now=[...pending.days.flatMap(d=>d.items),...pending.pool],same=now.some(x=>any(x.id)),gone=same?[...all().map(o=>o.x),...S.pool].filter(o=>!now.some(x=>x.id===o.id)):[];pending.fresh=!same;
   open(`<h2>${esc(pending.title)}</h2><p>${pending.days.length} 天，共 ${pending.days.reduce((n,d)=>n+d.items.length,0)} 張行程卡${pending.pool.length?`，${pending.pool.length} 張備用`:''}</p>${pending.days.map(d=>`<h3 style="margin-top:16px">${dt(d.date)}</h3>${d.items.map((x,i)=>{const o=any(x.id),c=pending.fresh?'':!o?'新增':o.time!==x.time?`原本 ${o.time}`:FK.some(k=>String(o[k]??'')!==String(x[k]))?'內容有改':'',l=i&&need(d.items,i)>mins(x.time)?'時間不夠':'';return `<p>${esc(x.time)} ${esc(x.name)} <span class="tag">${[c,l].filter(Boolean).join('・')}</span></p>`}).join('')}`).join('')}${pending.pool.length?`<h3 style="margin-top:16px">備用卡片</h3><p>${esc(pending.pool.map(x=>x.name).join('、'))}</p>`:''}${pending.fresh?'<p class="err" style="margin-top:12px">會取代目前整套行程，套用後可以立刻復原。</p>':gone.length?`<p class="err" style="margin-top:12px">會刪除：${esc(gone.map(x=>x.name).join('、'))}</p>`:''}`+foot('aiok','','套用整套行程')+'<button data-a="aipool" style="margin-top:8px">不取代，全部加到備用卡片</button>')},
- aiok(){close();act('行程卡已生成',()=>{const p=pending;S.title=p.title;S.days=p.days;S.pool=p.pool;if(p.fresh){S.notes=[];S.props=[];S.call=null}S.day=0;S.tab='plan'});scrollTo(0,0)},
+ aiok(){close();act('行程卡已生成',()=>{const p=pending;S.title=p.title;S.days=p.days;S.pool=p.pool;if(p.fresh){S.tid=uid();S.from=0;S.notes=[];S.props=[];S.call=null}S.day=0;S.tab='plan'});scrollTo(0,0)},
  aipool(){close();act('已加到備用卡片',()=>{S.pool.push(...[...pending.days.flatMap(d=>d.items),...pending.pool].map(x=>({...x,id:uid(),done:false})));S.tab='plan'})},
  reset(){act('已恢復範例資料',()=>{S=seed();S.role='h'})}
 };
 document.addEventListener('click',e=>{const b=e.target.closest('[data-a]');if(b)A[b.dataset.a](b.dataset.v)});
-document.addEventListener('change',e=>{if(e.target.id==='me'){S.me=e.target.value;save();draw()}if(e.target.id==='sf')scan(e.target.dataset.k,e.target.value)});
-const start=d=>{load(d);draw()},hot=window.claude?.hot;
+document.addEventListener('change',e=>{if(e.target.id==='me'){S.me=e.target.value;save();draw()}if(e.target.id==='sst')A.share(e.target.checked);if(e.target.id==='sf')scan(e.target.dataset.k,e.target.value)});
+const start=d=>{load(d);draw();fromHash()},hot=window.claude?.hot;
+addEventListener('hashchange',fromHash);setInterval(()=>{if(S?.from&&S.role==='p'&&S.tab==='now'&&!$('dlg').open)draw()},60000);
 hot?.snapshot?.(()=>S);hot?.ready?hot.ready(start):start(hot?.data);
 }
 </script>
