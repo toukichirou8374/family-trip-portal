@@ -36,7 +36,7 @@ section{padding-block:22px;border-bottom:1px solid var(--line)}section>*+*{margi
 .top{padding-block:8px}.seg{display:flex;border:1.5px solid var(--blue);border-radius:12px;overflow:hidden}
 .seg button{border:0;border-radius:0;background:none;padding-inline:14px}.seg button[aria-pressed=true]{background:var(--blue);color:var(--onblue);font-weight:700}
 .hero{position:relative;background:#bfe3f8;color:#12304a;overflow:hidden}
-.hero svg{display:block;width:100%;height:clamp(290px,46vw,400px)}
+.hero svg{display:block;width:100%;height:clamp(170px,32vw,280px)}
 .hero .w{position:absolute;inset:18px 0 auto}
 .hero h1{font-size:clamp(34px,8vw,50px);line-height:1.08}
 .hero b{font-size:18px}
@@ -51,14 +51,14 @@ section{padding-block:22px;border-bottom:1px solid var(--line)}section>*+*{margi
 <g><path fill="#12304a" d="M205 332h128l-16 26h-96z"/><path fill="#fff" d="M226 308h78l10 24H218z"/><path fill="#cf3420" d="M205 332h128l-3 6H208z"/><path fill="#4d9fd6" d="M234 314h16v11h-16zM258 314h16v11h-16zM282 314h16v11h-16z"/><path fill="#ffd44f" d="M268 280h4v28h-4zM272 281l24 9-24 9z"/></g></svg>
 <div class="w"><b id="hdate"></b><h1 id="htitle">箱根家族旅行</h1></div></header>
 <style>
-.next{background:var(--blue);color:var(--onblue);padding-block:20px 22px}.next h2{font-size:32px}.next .tm{font:400 52px/1 Huninn,sans-serif}
-.next dl{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:12px;margin:16px 0}.next dt{font-size:14px;opacity:.85}.next dd{margin:0;font-weight:700}
+.next{background:var(--blue);color:var(--onblue);padding-block:20px 22px}.next h2{font-size:32px}
+.meet{display:grid;grid-template-columns:auto minmax(0,1fr);gap:6px 20px;background:var(--yel);color:#12304a;border-radius:14px;padding:16px;margin-top:14px}.meet span{font-size:14px;font-weight:700}.meet b{font:400 28px/1.2 Huninn,"Noto Sans TC",sans-serif;align-self:center}.meet b.tm{font-size:52px;line-height:1}.go{font-weight:700;font-size:18px;margin:14px 0}
 .next a{display:inline-flex;align-items:center;min-height:44px;padding:8px 16px;border-radius:10px;background:var(--bg);color:var(--blue);font-weight:700;text-decoration:none}
 .call{background:var(--yel);color:#12304a;padding-block:16px}.call button{border-color:#12304a;background:#12304a;color:#fff;font-weight:700}
 .day{display:flex;gap:8px;margin-top:0}.it{display:grid;grid-template-columns:62px minmax(0,1fr);gap:12px;padding:14px;border:1.5px solid var(--line);border-radius:14px;background:var(--bg)}
 .ln{display:flex;flex-wrap:wrap;align-items:center;gap:4px 12px;margin-left:30px;padding:8px 0 8px 18px;border-left:4px solid var(--blue);min-height:44px}.ln .err{flex-basis:100%;font-size:14px}.ln button{margin-left:auto}
 .pool{display:grid;grid-template-columns:repeat(auto-fill,minmax(220px,1fr));gap:12px}.pool article{border:1.5px dashed var(--soft);border-radius:14px;padding:14px}
-.steps{margin:0;padding-left:1.4em}.it time{font:400 20px/1.3 Huninn,sans-serif}.it.d time,.it.d h3{color:var(--soft)}.it.n{background:var(--field);border-color:var(--blue)}
+.steps{margin:0;padding-left:1.4em}.it time{font:400 23px/1.2 Huninn,sans-serif}.at{font-weight:700;margin-top:4px}.at span{font-weight:400;font-size:14px;color:var(--soft)}.it.d time,.it.d h3{color:var(--soft)}.it.n{background:var(--field);border-color:var(--blue)}
 .tag{font-size:14px;font-weight:700;color:var(--red)}.story{background:var(--field);padding:14px;border-radius:12px;margin-top:10px}.it.n .story{background:var(--bg)}
 details summary{cursor:pointer;min-height:44px;display:flex;align-items:center;color:var(--blue);font-weight:500}
 .qr{background:#fff;padding:14px;border-radius:12px;width:min(300px,100%);margin-inline:auto;border:1px solid var(--line);color:#12304a}.qr svg{display:block;width:100%;height:auto}
@@ -115,6 +115,18 @@ const shift=(di,i,n,chain)=>{const a=S.days[di].items,e=chain?a.length:i+1;const
 const need=(a,i)=>i?mins(a[i-1].time)+a[i-1].stay+a[i].mins:0;
 const flow=(di,i=1)=>{const a=S.days[di].items;for(let k=Math.max(1,i);k<a.length;k++){const n=need(a,k);if(n>1439)return false;if(mins(a[k].time)<n)a[k].time=hm(n)}return true};
 const tryAct=(t,f)=>{const old=JSON.stringify(S);if(f()===false){S=JSON.parse(old);return toast('排不下，會超過半夜 12 點')}undo=old;save();draw();toast(t,true)};
+const parse=t=>{const L=t.split(/\r?\n/).map(l=>l.trim()).filter(Boolean),i=L.findIndex(l=>l.startsWith('TRIP2|'));if(i<0)return JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1));
+ const e=L.indexOf('END',i);if(e<0)throw '代碼不完整，最後少了 END。請讓 Claude 重新輸出一次。';
+ const j={title:L[i].slice(6).trim(),days:[],spare:[]};let to=null,cur=null;const get=n=>{const id=S.aimap?.[n-1];return find(id)?.x||S.pool.find(x=>x.id===id)};
+ for(const l of L.slice(i+1,e)){const bad=()=>{throw '這一行看不懂：'+l.slice(0,60)};
+  if(l.startsWith('D|')){j.days.push({date:l.slice(2).trim(),items:to=[]});cur=null;continue}
+  if(l==='SPARE'){to=j.spare;cur=null;continue}
+  if(l.startsWith('S|')){if(!cur)bad();const[,a,b,c]=l.split('|');Object.assign(cur,{story:a?.trim()||'',q:b?.trim()||'',a:c?.trim()||''});continue}
+  if(!to)bad();const m=l.match(/^=\s*(\d+)\s*(?:\|\s*(\d\d:\d\d)?\s*)?$/);
+  if(m){const o=get(+m[1]);if(!o)throw `找不到編號 ${m[1]} 的卡片。請重新產生代碼再試一次。`;to.push(cur={...o,...(m[2]?{time:m[2]}:{})});continue}
+  const n=l.match(/^#(\d+)\|/),v=(n?l.slice(n[0].length):l).split('|').map(x=>x.trim());if(v.length<2||!v[1])bad();const o=n&&get(+n[1]);
+  to.push(cur={story:'',q:'',a:'',...(o||{}),id:o?o.id:'',time:v[0].padStart(v[0]?5:0,'0'),name:v[1],move:v[2]||'',mins:parseInt(v[3])||0,stay:parseInt(v[4])||0,place:v[5]||'',map:v[6]||''})}
+ return j};
 const FK=['time','name','move','mins','stay','place','map','story','q','a'];
 const note=t=>S.notes.unshift({t});
 const storyBox=x=>x.story?`<div class="story"><p>${esc(x.story)}</p>${x.q?`<p style="margin-top:8px"><b>小任務：</b>${esc(x.q)}</p>`:''}${x.a?`<details><summary>看答案</summary>${esc(x.a)}</details>`:''}</div>`:'';
@@ -123,15 +135,15 @@ const V={
 now(){const n=next(),h=S.role==='h',last=all().filter(o=>o.x.done).pop(),f=S.fams.find(f=>f.id===S.me);
  const mine=f.m.map((_,i)=>f.id+'/'+i).filter(i=>S.joined.includes(i)),ok=S.call&&mine.length&&mine.every(i=>S.call.here.includes(i));
  return `${S.call?`<div class="call"><div class="w r sb"><div><h3>${h?`點名中，還差 ${missing().length} 人`:ok?`${esc(f.name)}已點到`:'開始點名了'}</h3><p>${h?'請大家用相機掃 QR':ok?'可以放心等出發':'用手機相機掃主辦人的 QR'}</p></div>${h?'<button data-a="tab" data-v="call">看點名</button>':ok?'':'<button data-a="scan" data-v="call">模擬掃 QR</button>'}</div></div>`:''}
- <div class="next"><div class="w">${n?`<p>下一站・${dt(S.days[n.di].date)}</p><div class="r sb" style="align-items:end"><h2>${esc(n.x.name)}</h2><span class="tm">${esc(n.x.time)}</span></div><dl><div><dt>怎麼去</dt><dd>${esc(n.x.move||'未填')}</dd></div><div><dt>集合地點</dt><dd>${esc(n.x.place||'未填')}</dd></div></dl><div class="r"><a href="${esc(map(n.x))}" target="_blank" rel="noopener">開啟地圖</a>${h?`<button class="y" data-a="arrive" data-v="${n.x.id}">標記已抵達</button>`:''}</div>`:'<h2>旅程完成，辛苦了！</h2>'}</div></div>
- <div class="w">${last&&last.x.story?`<section><p class="tag">剛解鎖的故事</p><h2>${esc(last.x.name)}</h2>${storyBox(last.x)}</section>`:''}
- <section><div class="r sb"><h2>聯絡事項</h2>${h?'<button data-a="note">新增</button>':''}</div>${S.notes.map((x,i)=>`<div class="r sb" style="flex-wrap:nowrap"><p>${esc(x.t)}</p>${h?`<button class="t" data-a="delnote" data-v="${i}">刪除</button>`:''}</div>`).join('')||'<p class="s">目前沒有聯絡事項。</p>'}</section>
+ <div class="next"><div class="w">${n?`<p>下一站・${dt(S.days[n.di].date)}</p><h2>${esc(n.x.name)}</h2><div class="meet"><span>集合時間</span><span>集合地點</span><b class="tm">${esc(n.x.time)}</b><b>${esc(n.x.place||'還沒決定')}</b></div><p class="go">${esc([n.x.mins&&mins(n.x.time)>=n.x.mins?`最晚 ${hm(mins(n.x.time)-n.x.mins)} 出發`:'',n.x.move].filter(Boolean).join('・'))}</p><div class="r"><a href="${esc(map(n.x))}" target="_blank" rel="noopener">開啟地圖</a>${h?`<button class="y" data-a="arrive" data-v="${n.x.id}">標記已抵達</button>`:''}</div>`:'<h2>旅程完成，辛苦了！</h2>'}</div></div>
+ <div class="w"><section><div class="r sb"><h2>聯絡事項</h2>${h?'<button data-a="note">新增</button>':''}</div>${S.notes.map((x,i)=>`<div class="r sb" style="flex-wrap:nowrap"><p>${esc(x.t)}</p>${h?`<button class="t" data-a="delnote" data-v="${i}">刪除</button>`:''}</div>`).join('')||'<p class="s">目前沒有聯絡事項。</p>'}</section>
  ${h&&S.props.length?`<section><h2>大家的提議</h2>${S.props.map(p=>`<div><p><b>${esc(p.from)}</b>：${esc(p.text)}${p.min?`（下一站延後 ${p.min} 分鐘）`:''}</p><div class="r" style="margin-top:8px"><button class="p" data-a="accept" data-v="${p.id}">${p.min?'採用並順延':'採用'}</button><button data-a="reject" data-v="${p.id}">先不改</button></div></div>`).join('')}</section>`:''}
- ${h?'':`<section><h2>有事想說？</h2><p>想休息、想改行程，都可以先向主辦人提議。</p><button data-a="propose">提議變更</button></section>`}</div>`},
+ ${h?'':`<section><h2>有事想說？</h2><p>想休息、想改行程，都可以先向主辦人提議。</p><button data-a="propose">提議變更</button></section>`}
+ ${last&&last.x.story?`<section><p class="tag">剛解鎖的故事</p><h2>${esc(last.x.name)}</h2>${storyBox(last.x)}</section>`:''}</div>`},
 plan(){const h=S.role==='h',d=S.days[S.day],n=next(),a=d.items;return `<div class="w"><section><div class="r sb"><h2>行程卡</h2>${h?'<div class="r"><button data-a="trip">旅行設定</button><button class="y" data-a="tab" data-v="more">請 AI 整理行程</button></div>':''}</div><div class="r">${S.days.map((x,i)=>`<button data-a="day" data-v="${i}" class="${i===S.day?'p':''}">第 ${i+1} 天 ${dt(x.date)}</button>`).join('')}</div>
- <div>${a.map((x,i)=>{const late=i&&need(a,i)>mins(x.time);return `${i||h||x.move?`<div class="ln"><span>${esc(x.move||'交通未填')}</span>${h?`<button data-a="ins" data-v="${i}" aria-label="在${esc(x.name)}前面插入卡片">插入卡片</button>`:''}${late&&h?`<span class="err">時間不夠，最快 ${need(a,i)>1439?'隔天':hm(need(a,i))} 才會到</span>`:''}</div>`:''}<article class="it ${x.done?'d':n?.x===x?'n':''}"><time>${esc(x.time)}</time><div>${n?.x===x?'<span class="tag">下一站</span>':''}<h3>${esc(x.name)}</h3><p class="s">${esc([x.stay?`停留 ${x.stay} 分鐘`:'',x.place].filter(Boolean).join('・'))}</p>
- ${x.story?(x.done||h?`<details><summary>${h?'看故事':'故事已解鎖'}</summary>${storyBox(x)}</details>`:'<p class="s">抵達後解鎖故事</p>'):''}
- ${h?`<div class="r" style="margin-top:6px"><button data-a="delay" data-v="${x.id}">改時間</button><button data-a="edit" data-v="${x.id}">編輯</button><button class="t" data-a="up" data-v="${x.id}" ${i?'':'disabled'} aria-label="${esc(x.name)}往前移">往前</button><button class="t" data-a="down" data-v="${x.id}" ${i<a.length-1?'':'disabled'} aria-label="${esc(x.name)}往後移">往後</button><button class="t" data-a="unlink" data-v="${x.id}">拆下</button></div>`:''}</div></article>`}).join('')||'<p>這天還沒有行程卡。</p>'}
+ <div>${a.map((x,i)=>{const late=i&&need(a,i)>mins(x.time);return `${i||h||x.move?`<div class="ln"><span>${esc(x.move||'交通未填')}</span>${h?`<button data-a="ins" data-v="${i}" aria-label="在${esc(x.name)}前面插入卡片">插入卡片</button>`:''}${late&&h?`<span class="err">時間不夠，最快 ${need(a,i)>1439?'隔天':hm(need(a,i))} 才會到</span>`:''}</div>`:''}<article class="it ${x.done?'d':n?.x===x?'n':''}"><time>${esc(x.time)}</time><div>${n?.x===x?'<span class="tag">下一站</span>':''}<h3>${esc(x.name)}</h3><p class="at"><span>集合</span> ${esc(x.place||'還沒決定')}</p>${x.stay?`<p class="s">停留 ${x.stay} 分鐘</p>`:''}
+ ${h?`<div class="r" style="margin-top:6px"><button data-a="delay" data-v="${x.id}">改時間</button><button data-a="edit" data-v="${x.id}">編輯</button><button class="t" data-a="up" data-v="${x.id}" ${i?'':'disabled'} aria-label="${esc(x.name)}往前移">往前</button><button class="t" data-a="down" data-v="${x.id}" ${i<a.length-1?'':'disabled'} aria-label="${esc(x.name)}往後移">往後</button><button class="t" data-a="unlink" data-v="${x.id}">拆下</button></div>`:''}
+ ${x.story?(x.done||h?`<details><summary>${h?'看故事':'故事已解鎖'}</summary>${storyBox(x)}</details>`:''):''}</div></article>`}).join('')||'<p>這天還沒有行程卡。</p>'}
  ${h?`<div class="ln"><button class="p" style="margin:0" data-a="ins" data-v="${a.length}">接上卡片</button></div>`:''}</div></section>
  ${h?`<section><div class="r sb"><h2>備用卡片</h2><button data-a="edit" data-v="">做新卡片</button></div><p class="s">還沒決定的點子先放這裡，想去時再接進行程。</p><div class="pool">${S.pool.map(x=>`<article><h3>${esc(x.name)}</h3><p class="s">${esc([x.move,x.stay?`停留 ${x.stay} 分鐘`:''].filter(Boolean).join('・'))}</p><div class="r" style="margin-top:8px"><button class="p" data-a="link" data-v="${x.id}|${a.length}">接到這天</button><button data-a="edit" data-v="${x.id}">編輯</button></div></article>`).join('')||'<p>目前沒有備用卡片。</p>'}</div></section>`:''}</div>`},
 call(){const h=S.role==='h';if(!h){const f=S.fams.find(f=>f.id===S.me),j=f.m.filter((_,i)=>S.joined.includes(f.id+'/'+i));
@@ -145,13 +157,13 @@ call(){const h=S.role==='h';if(!h){const f=S.fams.find(f=>f.id===S.me),j=f.m.fil
  <section><h2>報到狀況</h2><p>${tot} 人參加，共邀請 ${mem().length} 人</p>${S.fams.map(f=>{const j=f.m.filter((_,i)=>S.joined.includes(f.id+'/'+i));return `<div class="r sb"><b>${esc(f.name)}</b><span>${j.length?esc(j.join('、')):'<span class="tag">尚未報到</span>'}</span></div>`}).join('')}<details><summary>顯示報到 QR</summary><div class="qr">${qr('DEMO checkin '+S.code)}</div><button style="margin-top:12px" data-a="newqr">換一組新 QR</button><p class="s">正式版換新後，舊的 QR 會立即失效。</p></details></section></div>`},
 post(){const P={today:'今日行程',call:'集合點名',change:'最新聯絡',join:'報到邀請',full:'完整行程'};return `<div class="w"><section><h2>LINE 貼文</h2><div class="r">${Object.entries(P).map(([k,v])=>`<button data-a="post" data-v="${k}" class="${S.post===k?'p':''}">${v}</button>`).join('')}</div><label for="ptxt">內容可以直接修改</label><textarea id="ptxt">${esc(post(S.post))}</textarea><button class="p" data-a="copy" data-v="ptxt">複製貼文</button></section></div>`},
 more(){return `<div class="w"><section><h2>請 AI 整理行程</h2><ol class="steps"><li>先和 Claude 自由聊想去哪裡</li><li>把下面產生的代碼貼進同一個對話</li><li>把 Claude 回覆的行程代碼貼回來</li></ol>
- <label for="mode">想做什麼？</label><select id="mode"><option value="new">把對話內容變成全新行程</option><option value="fix">修改這裡現有的行程</option></select><label for="wish">補充要求（可以不填）</label><input id="wish" placeholder="例如：有小小孩，行程不要太趕"><button class="y" data-a="aicopy">產生代碼並複製</button></section>
+ <label for="mode">想做什麼？</label><select id="mode"><option value="new">把對話內容變成全新行程</option><option value="fix">修改這裡現有的行程</option></select><label for="wish">補充要求（可以不填）</label><input id="wish" placeholder="例如：有小小孩，行程不要太趕"><label class="c" style="margin-top:8px"><input type="checkbox" id="wst">也寫小故事（代碼會變長）</label><button class="y" data-a="aicopy">產生代碼並複製</button></section>
  <section><h2>貼回行程代碼</h2><label for="aiin">Claude 回覆的內容，整段貼上就好</label><textarea id="aiin" class="sm"></textarea><button class="p" data-a="aicheck">生成行程卡</button><p id="aierr" class="err" role="alert"></p></section>
  <section><h2>試作資料</h2><p>資料只存在這支裝置的瀏覽器裡，還不會和其他手機同步。</p><button data-a="reset">恢復範例資料</button></section></div>`}};
 
-const lines=d=>d.items.map(x=>`${x.time} ${x.name}${x.move?`\n　${x.move}`:''}`).join('\n');
-const post=k=>{const n=next(),d=S.days[n?n.di:0];return {today:()=>`【${S.title}】${dt(d.date)}行程\n\n${lines(d)}`+(n?`\n\n下一站：${n.x.time} ${n.x.name}\n集合：${n.x.place||'另行通知'}`:''),
- call:()=>n?`【集合點名】\n${n.x.time} ${n.x.name}\n集合地點：${n.x.place||'另行通知'}\n\n到了請用手機相機掃主辦人的 QR。\n一支手機可以幫全家點到。`:'旅程已經結束，謝謝大家！',
+const lines=d=>d.items.map(x=>`${x.time} ${x.name}${x.place?`\n　集合：${x.place}`:''}${x.move?`\n　交通：${x.move}`:''}`).join('\n');
+const post=k=>{const n=next(),d=S.days[n?n.di:0];return {today:()=>`【${S.title}】${dt(d.date)}\n`+(n?`\n▼ 下一次集合\n時間：${n.x.time}\n地點：${n.x.place||'另行通知'}（${n.x.name}）\n`:'')+`\n▼ 今日行程\n${lines(d)}`,
+ call:()=>n?`【集合點名】\n時間：${n.x.time}\n地點：${n.x.place||'另行通知'}（${n.x.name}）\n\n到了請用手機相機掃主辦人的 QR。\n一支手機可以幫全家點到。`:'旅程已經結束，謝謝大家！',
  change:()=>S.notes.length?`【${S.title}】最新聯絡\n\n・${S.notes[0].t}`+(n?`\n\n下一站：${n.x.time} ${n.x.name}`:''):'目前沒有新的聯絡事項。',
  join:()=>`【${S.title}】報到\n${dt(S.days[0].date)}出發\n\n請掃附上的 QR，選擇家庭並勾選參加的人。\n一家只要一個人操作就可以。\n\nQR 請不要轉傳給其他人。`,
  full:()=>`【${S.title}】\n\n`+S.days.map((d,i)=>`第 ${i+1} 天 ${dt(d.date)}\n${lines(d)}`).join('\n\n')}[k]()};
@@ -178,7 +190,7 @@ const A={
  reject(v){act('已移除提議',()=>S.props=S.props.filter(p=>p.id!==v))},
  delay(v){const {x}=find(v);open(`<h2>${esc(x.name)}</h2><p>目前 ${esc(x.time)}</p><label for="dm">調整</label><select id="dm"><option value="15">延後 15 分鐘</option><option value="30" selected>延後 30 分鐘</option><option value="60">延後 60 分鐘</option><option value="-15">提早 15 分鐘</option><option value="-30">提早 30 分鐘</option></select><label class="c"><input type="checkbox" id="dc" checked>當天後面的行程一起調整</label><label class="c"><input type="checkbox" id="dn" checked>發布變更通知</label>`+foot('delayok',v,'套用'))},
  delayok(v){const o=JSON.stringify(S),f=find(v),n=+$('dm').value,c=$('dc').checked,pub=$('dn').checked;if(!shift(f.di,f.i,n,c))return bad('時間會跨到前一天或隔天，請換一個調整幅度。');S.days[f.di].items.sort((a,b)=>mins(a.time)-mins(b.time));if(pub)note(`${f.x.name}改為 ${f.x.time}${c?'，後面行程一起調整':''}。`);undo=o;close();save();draw();toast('行程已更新',true)},
-edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:60,mins:0},linked=at!=null||(v&&find(v));open(`<h2>${v?'編輯卡片':'做一張新卡片'}</h2>${[['name','名稱'],...(linked&&at==null?[['time','時間']]:[]),['stay','停留幾分鐘'],['move','交通方式'],['mins','車程幾分鐘'],['place','集合地點'],['map','地圖搜尋字'],['story','小故事'],['q','小任務'],['a','答案']].map(([k,l])=>`<label for="e-${k}">${l}</label>${k==='story'?`<textarea id="e-story" class="sm">${esc(x.story)}</textarea>`:`<input id="e-${k}" ${k==='time'?'type="time"':k==='stay'||k==='mins'?'type="number" min="0" max="1439" inputmode="numeric"':''} value="${esc(x[k])}">`}`).join('')}`+foot('editok',(v||'')+'|'+(at??''),'儲存')+(v?`<button class="t" style="color:var(--red)" data-a="del" data-v="${v}">刪除卡片</button>`:''))},
+edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:60,mins:0},linked=at!=null||(v&&find(v)),fld=([k,l])=>`<label for="e-${k}">${l}</label>${k==='story'?`<textarea id="e-story" class="sm">${esc(x.story)}</textarea>`:`<input id="e-${k}" ${k==='time'?'type="time"':k==='stay'||k==='mins'?'type="number" min="0" max="1439" inputmode="numeric"':''} value="${esc(x[k])}">`}`;open(`<h2>${v?'編輯卡片':'做一張新卡片'}</h2>${[['name','名稱'],...(linked&&at==null?[['time','集合時間']]:[]),['place','集合地點'],['move','交通方式'],['mins','車程幾分鐘'],['stay','停留幾分鐘'],['map','地圖搜尋字']].map(fld).join('')}<details><summary>小故事和小任務（可以不填）</summary>${[['story','小故事'],['q','小任務'],['a','答案']].map(fld).join('')}</details>`+foot('editok',(v||'')+'|'+(at??''),'儲存')+(v?`<button class="t" style="color:var(--red)" data-a="del" data-v="${v}">刪除卡片</button>`:''))},
  editok(v){const [id,at]=v.split('|'),n={};for(const k of FK){const e=$('e-'+k);if(e)n[k]=k==='stay'||k==='mins'?Math.min(1439,Math.max(0,Math.round(+e.value||0))):e.value.trim()}if(!n.name||n.time==='')return bad('請填寫名稱和時間。');close();
   tryAct('卡片已儲存',()=>{const f=id&&find(id);if(f){Object.assign(f.x,n);S.days[f.di].items.sort((a,b)=>mins(a.time)-mins(b.time))}else if(id)Object.assign(S.pool.find(x=>x.id===id),n);else{const x={id:uid(),done:false,time:'12:00',...n};if(at==='')S.pool.push(x);else return A.put(x,+at)}})},
  put(x,i){const a=S.days[S.day].items;a.splice(i,0,x);if(i){const n=need(a,i);if(n>1439)return false;x.time=hm(n)}else if(a[1])x.time=hm(Math.max(0,mins(a[1].time)-x.stay-a[1].mins));return flow(S.day,i)},
@@ -195,23 +207,32 @@ edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:6
  scan(v){scan(v,S.me)},
  scanok(v){const id=$('sf').value,on=[...$('who').querySelectorAll(':checked')].map(e=>e.value);if(!on.length)return bad('請至少勾選一個人。');if(v==='call'&&!S.call)return bad('點名已經結束。');close();act(v==='join'?'報到完成，路上見！':'點到完成',()=>{S.me=id;const put=a=>[...a.filter(i=>!i.startsWith(id+'/')),...on];if(v==='join')S.joined=put(S.joined);else S.call.here=put(S.call.here)})},
  copy(v){copy($(v).value)},
-aicopy(){const w=$('wish').value.trim(),fix=$('mode').value==='fix',card=({done,...x})=>x;copy(`【家族旅行入口：行程整理代碼】
-${fix?'請依照我們這個對話的內容，修改下面的現有行程。沒有要改的地方保持原樣。':'請把我們這個對話聊到的旅行內容，整理成一整套行程。'}
-${w?`補充要求：${w}\n`:''}
+aicopy(){const w=$('wish').value.trim(),fix=$('mode').value==='fix',st=$('wst').checked,c=v=>String(v??'').replace(/[|\s]+/g,' ').trim();
+  const cards=[...all().map(o=>o.x),...S.pool];if(fix){S.aimap=cards.map(x=>x.id);save()}
+  const row=x=>`#${cards.indexOf(x)+1}|`+[x.time,x.name,x.move,x.mins,x.stay,x.place,x.map].map(c).join('|').replace(/\|+$/,'');
+  copy(`${fix?'依照我們的對話，修改下面的旅行行程。':'把我們對話聊到的旅行整理成行程。'}${w?`要求：${w}。`:''}
+只回覆一個程式碼區塊，格式：
+TRIP2|旅行名稱
+D|YYYY-MM-DD
+集合時間|名稱|交通|車程分鐘|停留分鐘|集合地點|地圖搜尋字${st?'\nS|給小孩的小故事|小任務|答案':''}
+SPARE
+END
+
 規則：
-1. 如果對話裡缺少日期、地點這類必要資訊，先問我，不要自己編。
-2. 請用台灣繁體中文，最後只回覆一個 JSON 程式碼區塊。
-3. 一個地點就是一張行程卡，同一天的卡片照順序排列。
-4. 時間要合理：前一張的 time + stay + 這一張的 mins，不能晚於這一張的 time。
-5. 車程和營業時間沒有查證的話，在 move 或 place 寫「待確認」。
-6. 聊到但還沒決定的地點，放進 spare。
-7. story 寫一段小孩也聽得懂的小故事，不確定的史實不要寫。
+- 每張卡一行，例：11:40|美術館|電車|40|120|入口|彫刻の森美術館
+- 每天先寫 D 行。還沒決定的地點放 SPARE 後面，時間留空
+- 前一站時間＋停留＋車程，不可晚於下一站時間
+- 集合地點寫具體。沒查證的寫「待確認」
+- 缺日期或地點先問我，不要編。用台灣繁體中文，欄位內不用 |${st?'\n- S 行接在該卡片下一行，不確定的史實不要寫':''}${fix?`
+- 沒改的卡只寫 =編號，只改時間寫 =編號|HH:MM
+- 有改的卡整行重寫，開頭保留 #編號|。沒列出的卡會刪除
 
-欄位說明：id 卡片編號（${fix?'現有的不要改，新卡片留空':'全部留空'}）、time 抵達時間 HH:MM、name 名稱、move 交通方式、mins 車程分鐘數、stay 停留分鐘數、place 集合地點、map 地圖搜尋字、story 小故事、q 小任務、a 答案。mins 和 stay 用數字，其他用文字，沒有就留空字串。
-
-${fix?'現有行程：':'格式範例：'}
-`+JSON.stringify(fix?{title:S.title,days:S.days.map(d=>({date:d.date,items:d.items.map(card)})),spare:S.pool.map(card)}:{title:'旅行名稱',days:[{date:'YYYY-MM-DD',items:[{id:'',time:'09:30',name:'',move:'',mins:0,stay:60,place:'',map:'',story:'',q:'',a:''}]}],spare:[]},null,1))},
- aicheck(){const t=$('aiin').value,e=$('aierr');e.textContent='';let j;try{j=JSON.parse(t.slice(t.indexOf('{'),t.lastIndexOf('}')+1))}catch{return e.textContent='讀不到行程代碼。請把 Claude 的回覆完整貼上。'}
+現有行程：
+TRIP2|${c(S.title)}
+${S.days.map(d=>[`D|${d.date}`,...d.items.map(row)].join('\n')).join('\n')}
+SPARE
+${S.pool.map(x=>row(x)+'\n').join('')}END`:''}`)},
+ aicheck(){const t=$('aiin').value,e=$('aierr');e.textContent='';let j;try{j=parse(t)}catch(x){return e.textContent=typeof x==='string'?x:'讀不到行程代碼。請把 Claude 的回覆完整貼上。'}
   const okT=x=>/^([01]\d|2[0-3]):[0-5]\d$/.test(x);if(!Array.isArray(j.days)||!j.days.length||j.days.some(d=>!/^\d{4}-\d\d-\d\d$/.test(d?.date)||isNaN(new Date(d.date+'T12:00'))||!Array.isArray(d.items)||d.items.some(x=>!x?.name||!okT(x.time))))return e.textContent='有日期、時間或名稱不完整，請讓 Claude 重新輸出一次。';
   const any=id=>find(id)?.x||S.pool.find(x=>x.id===id),seen=new Set(),conv=x=>{const o=x.id&&!seen.has(x.id)&&any(x.id),y={id:o?x.id:uid(),done:!!o?.done};seen.add(y.id);for(const k of FK)y[k]=k==='mins'||k==='stay'?Math.min(1439,Math.max(0,Math.round(+x[k]||0))):String(x[k]??'');if(!okT(y.time))y.time='12:00';return y};
   pending={title:String(j.title||S.title),days:j.days.map(d=>({date:d.date,items:d.items.map(conv).sort((a,b)=>mins(a.time)-mins(b.time))})).sort((a,b)=>a.date<b.date?-1:1),pool:(Array.isArray(j.spare)?j.spare:[]).filter(x=>x?.name).map(conv)};
