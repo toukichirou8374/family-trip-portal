@@ -49,7 +49,7 @@ section{padding-block:22px;border-bottom:1px solid var(--line)}section>*+*{margi
 .hero h1{font-size:clamp(34px,8vw,50px);line-height:1.08}
 .hero b{font-size:18px}
 </style>
-<div class="w top r sb"><span class="s" id="st" role="status">連線中</span><div class="seg" id="seg" role="group" aria-label="切換身分"><button id="role-p" data-a="role" data-v="p">參加者</button><button id="role-h" data-a="role" data-v="h">主辦人</button></div></div>
+<div class="w top r sb"><div class="r" style="gap:4px"><button class="t" id="trips" data-a="trips" hidden>我的旅行</button><span class="s" id="st" role="status">連線中</span></div><div class="seg" id="seg" role="group" aria-label="切換身分"><button id="role-p" data-a="role" data-v="p">參加者</button><button id="role-h" data-a="role" data-v="h">主辦人</button></div></div>
 <header class="hero"><svg viewBox="0 0 760 400" preserveAspectRatio="xMidYMax slice" aria-hidden="true">
 <defs><linearGradient id="sky" x2="0" y2="1"><stop stop-color="#bfe3f8"/><stop offset="1" stop-color="#eaf6fb"/></linearGradient><linearGradient id="lake" x2="0" y2="1"><stop stop-color="#4d9fd6"/><stop offset="1" stop-color="#155c9e"/></linearGradient><clipPath id="fc"><path d="M170 285Q300 215 355 150Q380 138 405 150Q460 215 600 285Z"/></clipPath></defs>
 <path fill="url(#sky)" d="M0 0h760v400H0z"/><path fill="#7fb0d6" d="M170 285Q300 215 355 150Q380 138 405 150Q460 215 600 285Z"/><g clip-path="url(#fc)"><path fill="#6498c4" d="M395 130l40 160h190V130z"/><path fill="#fff" d="M320 130h125v68l-18-12-14 20-20-17-16 21-20-18-18 14-19-8z"/></g>
@@ -77,6 +77,7 @@ html{overscroll-behavior:none;-webkit-text-size-adjust:100%}button,nav,.seg,summ
 #m{animation:in .18s ease-out}@keyframes in{from{opacity:0}}
 nav{position:fixed;inset:auto 0 0;background:var(--bg);border-top:1px solid var(--line);z-index:5;padding-bottom:env(safe-area-inset-bottom)}
 nav .w{display:flex;padding-inline:4px}nav button{flex:1;display:grid;justify-items:center;gap:1px;border:0;border-radius:0;min-height:58px;padding:6px 2px;background:none;color:var(--soft);font-size:13px;line-height:1.3}nav svg{width:26px;height:26px;fill:none;stroke:currentColor;stroke-width:2;stroke-linecap:round;stroke-linejoin:round}nav button[aria-current=page]{font-weight:700;color:var(--blue)}
+.trip{display:flex;justify-content:space-between;align-items:center;gap:12px;width:100%;text-align:left;padding:14px 16px;border-radius:14px}.trip b{display:block;font:400 21px/1.3 Huninn,"Noto Sans TC",sans-serif}.role{flex:none;font-size:14px;font-weight:700;padding:3px 10px;border-radius:8px;background:var(--field)}.role.h{background:var(--yel);color:#12304a}
 .tip{display:flex;gap:12px;align-items:center}.tip>*{margin:0}.tip img{border-radius:12px}.tip div{flex:1}
 dialog{border:0;border-radius:18px;background:var(--bg);color:var(--ink);width:min(520px,calc(100% - 24px));max-height:90dvh;padding:20px;overflow:auto}dialog::backdrop{background:#0a1a29a8}
 #toast{position:fixed;inset:auto 16px calc(72px + env(safe-area-inset-bottom));margin:auto;max-width:480px;background:#12304a;color:#fff;border-radius:12px;padding:8px 8px 8px 16px;display:flex;justify-content:space-between;align-items:center;z-index:9}#toast button{background:none;border:0;color:var(--yel);font-weight:700}
@@ -96,15 +97,17 @@ const key=n=>{const c='ABCDEFGHJKLMNPQRSTUVWXYZabcdefghijkmnopqrstuvwxyz23456789
 // ---- 同步：畫面用 S，共用資料在 Firebase。改完 S 後只送出有變的部分，復原也只還原自己改的部分 ----
 const CFG={apiKey:'AIzaSyBXXmATQVAx24zl0bLeHy5xvvev2Z9QViQ',authDomain:'family-trip-portal-f6095.firebaseapp.com',databaseURL:'https://family-trip-portal-f6095-default-rtdb.asia-southeast1.firebasedatabase.app',projectId:'family-trip-portal-f6095',appId:'1:436767813948:web:26528ebf32fc6d511bee39'},SDK='https://www.gstatic.com/firebasejs/10.12.2/firebase-';
 const store=(k,v)=>{try{if(v===undefined)return JSON.parse(localStorage.getItem(k));v===null?localStorage.removeItem(k):localStorage.setItem(k,JSON.stringify(v))}catch{return null}};
-const UI=['role','tab','day','me','post','aimap'];let S=null,R={},host=false,fb=null,gate='wait',last='',onFirst=null;
+// T：目前的旅行。P：這個人（可以有好幾支裝置）。U：這個人的旅行清單和家庭
+const UI=['role','tab','day','post','aimap'];let S=null,R={},T=null,P=null,U={},L=store('ftp-list')||{},view='trip',subs=[],host=false,fb=null,gate='wait',last='',onFirst=null;
 const pid=(f,i)=>f.id+'_'+f.k[i];
-const save=()=>store('ftp-ui',Object.fromEntries(UI.map(k=>[k,S[k]])));
+const save=()=>{store('ftp-ui',{...Object.fromEntries(UI.map(k=>[k,S[k]])),trip:T});if(fb&&S.me&&U.trips?.[T]&&U.trips[T].me!==S.me){U.trips[T].me=S.me;fb.set(fb.ref(fb.db,`v2/users/${P}/trips/${T}/me`),S.me).catch(()=>{})}};
+const full=k=>k.replace(/^(trip|secrets|hostonly)\//,`v2/$1/${T}/`);
 const build=()=>{const t=R.trip||{},p=JSON.parse(t.plan||'{}'),u=store('ftp-ui')||{},v=S||u;
  const o={title:p.title||'家族旅行',days:p.days?.length?p.days:[{date:day0(),items:[]}],notes:p.notes||[],pool:JSON.parse(R.hostonly?.pool||'[]'),
   fams:Object.entries(t.fams||{}).map(([id,f])=>({id,name:f.name,k:Object.keys(f.m||{}),m:Object.values(f.m||{})})),
   props:Object.entries(t.props||{}).map(([id,x])=>({id,...x})).sort((a,b)=>a.at-b.at),call:t.call?{id:t.call.id,code:R.secrets?.call,here:Object.keys(t.here?.[t.call.id]||{})}:null,join:R.secrets?.join,hostKey:R.secrets?.host};
  const ids=o.fams.flatMap(f=>f.k.map((_,i)=>pid(f,i)));o.joined=Object.keys(t.joined||{}).filter(i=>ids.includes(i));
- return Object.assign(o,{role:host?v.role||'h':'p',tab:v.tab||'now',day:Math.min(v.day||0,o.days.length-1),me:v.me||null,post:v.post||'today',aimap:v.aimap})};
+ return Object.assign(o,{role:host?v.role||'h':'p',tab:v.tab||'now',day:Math.min(v.day||0,o.days.length-1),me:U.trips?.[T]?.me||null,post:v.post||'today',aimap:v.aimap})};
 const day0=()=>{const t=new Date();return `${t.getFullYear()}-${String(t.getMonth()+1).padStart(2,'0')}-${String(t.getDate()).padStart(2,'0')}`};
 const diff=(a,b)=>{const o={},plan=x=>JSON.stringify({title:x.title,days:x.days,notes:x.notes}),set=(p,x,y)=>{for(const i of y)if(!x.includes(i))o[p+i]=true;for(const i of x)if(!y.includes(i))o[p+i]=null};
  if(plan(a)!==plan(b))o['trip/plan']=plan(b);if(JSON.stringify(a.pool)!==JSON.stringify(b.pool))o['hostonly/pool']=JSON.stringify(b.pool);
@@ -112,36 +115,44 @@ const diff=(a,b)=>{const o={},plan=x=>JSON.stringify({title:x.title,days:x.days,
  if(b.call)set(`trip/here/${b.call.id}/`,a.call?.id===b.call.id?a.call.here:[],b.call.here);
  const by=(p,x,y,f)=>{for(const i of new Set([...x,...y].map(i=>i.id))){const m=x.find(j=>j.id===i),n=y.find(j=>j.id===i),v=n?f(n):null;if(JSON.stringify(m?f(m):null)!==JSON.stringify(v))o[p+i]=v}};
  by('trip/fams/',a.fams,b.fams,f=>({name:f.name,m:Object.fromEntries(f.k.map((k,i)=>[k,f.m[i]]))}));by('trip/props/',a.props,b.props,({id,...x})=>x);return o};
-const commit=async ops=>{if(!Object.keys(ops).length)return true;try{await fb.update(fb.ref(fb.db),ops);return true}catch{undo=null;last='';sync();toast('沒有存成功，已回到原本的內容');return false}};
+const commit=async ops=>{if(!Object.keys(ops).length)return true;try{await fb.update(fb.ref(fb.db),Object.fromEntries(Object.entries(ops).map(([k,v])=>[full(k),v])));return true}catch{undo=null;last='';sync();toast('沒有存成功，已回到原本的內容');return false}};
 const done=(old,t)=>{const a=JSON.parse(old);if(!fb){S=a;draw();toast('還沒連上，請稍後再試');return}const ops=diff(a,S);undo=host?diff(S,a):null;save();draw();commit(ops);if(t)toast(t,host)};
-const sync=()=>{if(!R.trip||(host&&(!R.secrets||!R.hostonly)))return;const n=build(),j=JSON.stringify({...n,role:0,tab:0,day:0,me:0,post:0,aimap:0});gate='';if(j===last&&S)return;last=j;S=n;store('ftp-cache',{trip:R.trip,host});
+const sync=()=>{if(!R.trip||(host&&(!R.secrets||!R.hostonly)))return;const n=build(),j=JSON.stringify({...n,role:0,tab:0,day:0,me:0,post:0,aimap:0});gate='';if(j===last&&S)return;last=j;S=n;store('ftp-cache',{t:T,trip:R.trip,host});if(L[T]?.title!==n.title||L[T]?.a!==n.days[0].date||L[T]?.b!==n.days.at(-1).date||L[T]?.host!==host){L[T]={title:n.title,a:n.days[0].date,b:n.days.at(-1).date,host};store('ftp-list',L)}
  const typing=S.tab==='more'||(S.tab==='post'&&document.activeElement?.id==='ptxt');if(!typing||!$('m').innerHTML||$('gate')){const op=[...document.querySelectorAll('#m details')].map(d=>d.open),y=scrollY;draw();document.querySelectorAll('#m details').forEach((d,i)=>{if(op[i])d.open=true});scrollTo(0,y)}
  if(onFirst){const f=onFirst;onFirst=null;f()}if(fb)givePass()};
-const status=t=>$('st').textContent=t;
-const shut=g=>{gate=g;S=null;last='';if(g!=='wait'&&g!=='net')store('ftp-cache',null);draw()};
-const PQ=()=>{const m=/^([A-Za-z0-9]{20,40})-([hm])([A-Za-z0-9]*)$/.exec(new URLSearchParams(location.search).get('k')||'');return m&&{key:m[1],role:m[2]==='h'?'host':'member',me:m[3]}};
+let conn='連線中';const status=t=>{conn=t;$('st').textContent=t};
+const shut=g=>{gate=g;S=null;last='';view='trip';if(g!=='wait'&&g!=='net')store('ftp-cache',null);draw()};
+const PQ=()=>{const m=/^([A-Za-z0-9]{20,40})-([A-Za-z0-9]{12,30})$/.exec(new URLSearchParams(location.search).get('k')||'');return m&&{key:m[1],p:m[2]}};
 // 主畫面 App 讀不到 Safari 的登入，所以網址平常帶一張通行證：兩小時內有效、用一次就作廢
 let passAt=0;const phone=/iPhone|iPad|Android/.test(navigator.userAgent)||(navigator.maxTouchPoints>1&&/Mac/.test(navigator.userAgent));
-const givePass=async()=>{if(!fb||!S||app()||!phone||document.hidden||Date.now()-passAt<2e4)return;passAt=Date.now();const k=key(28);try{await fb.set(fb.ref(fb.db,'passes/'+k),{role:host?'host':'member',at:fb.serverTimestamp()});history.replaceState(null,'',location.pathname+'?k='+k+'-'+(host?'h':'m')+(S.me||''))}catch{passAt=0}};
+const givePass=async()=>{if(!fb||!S||app()||!phone||document.hidden||Date.now()-passAt<2e4)return;passAt=Date.now();const k=key(28);try{await fb.set(fb.ref(fb.db,'v2/passes/'+k),{p:P,at:fb.serverTimestamp()});history.replaceState(null,'',location.pathname+'?k='+k+'-'+P)}catch{passAt=0}};
 addEventListener('visibilitychange',givePass);
-const boot=async()=>{const pass=PQ(),h=/^#([hjc])-([A-Za-z0-9]+)(?:-([A-Za-z0-9]+))?$/.exec(location.hash)||(location.hash==='#setup'?['','s']:null),c=store('ftp-cache');if(c){R.trip=c.trip;host=c.host;if(host){R.secrets={};R.hostonly={}}sync();R.secrets=R.hostonly=undefined;last=''}else draw();
+const lnk=x=>{const m=/#([hjcp])-([A-Za-z0-9-]+)/.exec(x);if(!m)return null;const a=m[2].split('-'),n=m[1]==='c'?3:2;if(a.length===n-1&&m[1]!=='p')a.unshift('t1');return a.length===n&&a.every(Boolean)?{k:m[1],t:a[0],a:a[1],b:a[2]}:null};
+const openTrip=(t,first)=>{subs.forEach(f=>f());subs=[];T=t;R={};S=null;last='';view='trip';gate='wait';onFirst=first||null;host=U.trips[t].role==='host';store('ftp-ui',{...(store('ftp-ui')||{}),trip:t,tab:'now',day:0,role:host?'h':'p',aimap:null});undo=null;draw();scrollTo(0,0);
+ const on=(p,f)=>subs.push(fb.onValue(fb.ref(fb.db,p),x=>{if(T===t)f(x.val()||{})},()=>{if(T===t)gone(t)}));on('v2/trip/'+t,v=>{R.trip=v;sync()});if(host)for(const k of['secrets','hostonly'])on(`v2/${k}/${t}`,v=>{R[k]=v;sync()})};
+const gone=async t=>{subs.forEach(f=>f());subs=[];T=null;S=null;delete U.trips[t];delete L[t];store('ftp-list',L);store('ftp-cache',null);fb.remove(fb.ref(fb.db,`v2/users/${P}/trips/${t}`)).catch(()=>{});if(Object.keys(U.trips).length){view='list';draw();toast('這趟旅行已經被主辦人刪除')}else shut('qr')};
+const roles=async()=>{await Promise.all(Object.keys(U.trips||{}).map(async t=>{try{const m=(await fb.get(fb.ref(fb.db,`v2/members/${t}/${P}`))).val();if(!m)return delete U.trips[t];U.trips[t].role=m.role}catch{}}));store('ftp-user',{P,U})};
+const loadList=async()=>{if(!fb)return;await Promise.all(Object.keys(U.trips).map(async t=>{try{const x=(await fb.get(fb.ref(fb.db,`v2/trip/${t}/plan`))).val();if(!x)return;const p=JSON.parse(x);L[t]={title:p.title,a:p.days[0].date,b:p.days.at(-1).date,host:U.trips[t].role==='host'}}catch{}}));store('ftp-list',L);if(view==='list')draw()};
+const boot=async()=>{const pass=PQ(),h=lnk(location.hash),c=store('ftp-cache'),cu=store('ftp-user');if(c?.t&&cu&&!h){U=cu.U;P=cu.P;T=c.t;host=c.host;R={trip:c.trip};if(host){R.secrets={};R.hostonly={}}sync();last=''}else draw();
  const strip=()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
  try{const[a,u,d]=await Promise.all(['app','auth','database'].map(x=>import(SDK+x+'.js'))),app=a.initializeApp(CFG),auth=u.getAuth(app);await auth.authStateReady();
-  if(!auth.currentUser&&!h&&!pass)return shut('qr');const me=(auth.currentUser||(await u.signInAnonymously(auth)).user).uid,db=d.getDatabase(app),at=d.ref(db,'members/'+me);
-  let m=(await d.get(at)).val();const enter=async(role,k)=>{try{await d.set(at,{role,key:k});m={role};return true}catch{return false}};
-  // 資料庫還是空的時候，第一個開 #setup 的人成為主辦人。之後這條路就由資料庫規則關閉
-  if(!h&&pass&&m?.role!==pass.role&&m?.role!=='host'){if(await enter(pass.role,pass.key)){if(pass.me)store('ftp-ui',{...(store('ftp-ui')||{}),me:pass.me});d.remove(d.ref(db,'passes/'+pass.key)).catch(()=>{})}else if(!m)return shut('old')}
-  if(h?.[1]==='s'){if(!await enter('host','first'))return strip(),shut('qr');await d.update(d.ref(db),{'secrets/host':key(28),'secrets/join':key(28)})}
-  if(h?.[1]==='h'&&!await enter('host',h[2])&&m?.role!=='host')return strip(),shut('old');
-  if(h?.[1]==='j'&&!m&&!await enter('member',h[2]))return strip(),shut('old');
-  if(h?.[1]==='c'&&!m&&!await enter('member',h[3]||''))return strip(),shut('old');
-  if(!m)return shut('qr');strip();host=m.role==='host';S=null;
-  fb={...d,db,me};if(/[hs]/.test(h?.[1])){const u=store('ftp-ui')||{};store('ftp-ui',{...u,role:'h'})}
-  onFirst=async()=>{if(h?.[1]==='j'&&!mine().length)scan('join',S.me);if(h?.[1]==='c'){let ok=!!S.call;if(ok)try{await d.set(d.ref(db,'proof/'+me),h[2])}catch{ok=false}ok?scan('call',S.me):open('<h2>這個點名 QR 已經失效</h2><p>請掃主辦人手機上現在顯示的 QR。</p><button data-a="close" style="margin-top:14px">關閉</button>')}};
-  const lost=()=>{fb=null;shut('qr')};d.onValue(d.ref(db,'trip'),x=>{R.trip=x.val()||{};sync()},lost);if(host)for(const k of['secrets','hostonly'])d.onValue(d.ref(db,k),x=>{R[k]=x.val()||{};sync()},lost);
-  d.onValue(d.ref(db,'.info/connected'),x=>status(x.val()?'已同步':S?'沒有連線，顯示上次的內容':'連線中'))
+  if(!auth.currentUser&&!h&&!pass)return shut('qr');const id=(auth.currentUser||(await u.signInAnonymously(auth)).user).uid,db=d.getDatabase(app),at=x=>d.ref(db,x),rd=async x=>(await d.get(at(x))).val(),tryset=async(x,v)=>{try{await d.set(at(x),v);return true}catch{return false}};
+  d.onValue(at('.info/connected'),x=>status(x.val()?'已同步':S?'沒有連線，顯示上次的內容':'連線中'));
+  P=(await rd('v2/devices/'+id))?.p||null;const be=async(p,key)=>{if(await tryset('v2/devices/'+id,{p,key})){P=p;return true}return false};
+  if(h?.k==='p'&&h.t!==P&&(!P||confirm('這支手機會改用連結裡的旅行記錄，原本只存在這裡的記錄會看不到。要繼續嗎？'))&&!await be(h.t,h.a)&&!P)return strip(),shut('old');
+  if(!P&&pass&&await be(pass.p,pass.key))d.remove(at('v2/passes/'+pass.key)).catch(()=>{});
+  const old=P?null:await rd('members/'+id);if(!P){if(!old&&(!h||h.k==='p'))return shut(pass?'old':'qr');const p=key(16),k=key(28);await d.set(at('v2/people/'+p),{key:k});if(!await be(p,k))throw 0}
+  const own=x=>`v2/users/${P}/${x}`;fb={...d,db,id};
+  // 舊版只有一趟旅行，第一次打開時搬到新的位置
+  if(old&&await tryset(`v2/members/t1/${P}`,{role:old.role,key:'legacy'})){const me=(store('ftp-ui')||{}).me;await d.set(at(own('trips/t1')),{at:Date.now(),...(me?{me}:{})});
+   if(old.role==='host'&&!await rd('v2/trip/t1/plan')){const t=await rd('trip')||{},x=await rd('secrets')||{},o=await rd('hostonly')||{},m={};for(const k in t)m['v2/trip/t1/'+k]=t[k];for(const k in x)m['v2/secrets/t1/'+k]=x[k];m['v2/hostonly/t1/pool']=o.pool||'[]';await d.update(at('/'),m)}}
+  let t=null,bad=false;if(h&&h.k!=='p'){const x=`v2/members/${h.t}/${P}`,m=await rd(x);t=h.t;if(h.k==='h'?m?.role!=='host':!m){const ok=await tryset(x,{role:h.k==='h'?'host':'member',key:h.k==='c'?h.b:h.a});if(!ok&&!m){t=null;bad=true}}if(t&&!await rd(own('trips/'+t)))await d.set(at(own('trips/'+t)),{at:Date.now()})}
+  strip();U=await rd('v2/users/'+P)||{};U.trips??={};await roles();const ids=Object.keys(U.trips);if(!ids.length)return shut(bad?'old':'qr');
+  if(bad){subs=[];S=null;T=null;view='list';draw();loadList();return toast('這個連結已經失效，請主辦人給你新的')}
+  const last_=(store('ftp-ui')||{}).trip;loadList();if(!t)t=ids.includes(last_)?last_:ids.length===1?ids[0]:null;if(!t){view='list';S=null;return draw()}
+  openTrip(t,async()=>{if(h?.k==='j'&&!mine().length)scan('join',myFam());if(h?.k==='c'){let ok=!!S.call;if(ok)ok=await tryset(`v2/proof/${t}/${P}`,h.a);ok?scan('call',myFam()):open('<h2>這個點名 QR 已經失效</h2><p>請掃主辦人手機上現在顯示的 QR。</p><button data-a="close" style="margin-top:14px">關閉</button>')}})
  }catch(e){console.warn(e);if(S)status('沒有連線，顯示上次的內容');else shut('net')}};
-addEventListener('hashchange',()=>{if(/^#[hjc]-/.test(location.hash))location.reload()});
+addEventListener('hashchange',()=>{if(lnk(location.hash))location.reload()});
 let undo=null,tt,pending=null;
 const toast=(t,u)=>{$('toast').innerHTML=`<span>${esc(t)}</span>${u?'<button data-a="undo">復原</button>':'<span style="min-height:44px"></span>'}`;$('toast').hidden=false;clearTimeout(tt);tt=setTimeout(()=>$('toast').hidden=true,6000)};
 const act=(t,f)=>{const old=JSON.stringify(S);f();done(old,t)};
@@ -150,6 +161,7 @@ const dt=s=>{const d=new Date(s+'T12:00');return `${d.getMonth()+1}/${d.getDate(
 const all=()=>S.days.flatMap((d,di)=>d.items.map((x,i)=>({x,di,i})));
 const next=()=>all().find(o=>!o.x.done),find=id=>all().find(o=>o.x.id===id);
 const mem=()=>S.fams.flatMap(f=>f.m.map((n,i)=>({id:pid(f,i),n,f})));
+const myFam=()=>S.fams.some(f=>f.id===S.me)?S.me:S.fams.find(f=>U.fam&&f.name===U.fam.name)?.id||(U.fam?'new':undefined);
 const mine=()=>{const f=S.fams.find(f=>f.id===S.me);return f?f.m.map((_,i)=>pid(f,i)).filter(i=>S.joined.includes(i)):[]};
 const missing=()=>mem().filter(p=>S.joined.includes(p.id)&&!S.call?.here.includes(p.id));
 const map=x=>'https://www.google.com/maps/search/?api=1&query='+encodeURIComponent(x.map||x.name);
@@ -193,9 +205,9 @@ plan(){const h=S.role==='h',d=S.days[S.day],n=next(),a=d.items;return `<div clas
 call(){const h=S.role==='h',fam=f=>{const j=f.m.filter((_,i)=>S.joined.includes(pid(f,i)));return `<div class="r sb"><div><b>${esc(f.name)}</b><p>${j.length?esc(j.join('、')):'<span class="tag">尚未報到</span>'}</p></div><button data-a="famedit" data-v="${f.id}">修改名單</button></div>`};
  if(!h){const f=S.fams.find(f=>f.id===S.me);return `<div class="w"><section><h2>我們家</h2>${f?fam(f):'<p>還沒有報到。</p>'}<button class="${f?'':'p'}" data-a="scan" data-v="join">${f?'更改誰會參加':'開始報到'}</button></section>
  <section><h2>現場點名</h2><p>${S.call?'開始點名了。請用手機相機掃主辦人手機上的 QR，再點跳出來的連結。':'主辦人還沒有開始點名。'}</p></section></div>`}
- const tot=S.joined.length,miss=missing(),jl=SITE+'#j-'+S.join;
+ const tot=S.joined.length,miss=missing(),jl=SITE+'#j-'+T+'-'+S.join;
  return `<div class="w"><section><div class="r sb"><h2>點名</h2><button class="${S.call?'':'p'}" data-a="${S.call?'endcall':'startcall'}">${S.call?'結束點名':'開始點名'}</button></div>
- ${S.call?`<div class="r" style="gap:20px;align-items:end"><span class="num">${tot-miss.length}/${tot}</span><p>${miss.length?'還差：'+esc(miss.map(p=>p.f.name+p.n).join('、')):tot?'全員到齊，可以出發！':'還沒有人報到。'}</p></div>${S.call.code?`<div class="qr">${qr(SITE+'#c-'+S.call.code+'-'+S.join)}</div>`:''}<p class="s" style="text-align:center">把這個畫面給大家用相機掃。每次點名都會換新的 QR。</p>`:'<p>按下開始後，這裡會出現 QR。大家用手機相機掃描，就會記錄點到。</p>'}</section>
+ ${S.call?`<div class="r" style="gap:20px;align-items:end"><span class="num">${tot-miss.length}/${tot}</span><p>${miss.length?'還差：'+esc(miss.map(p=>p.f.name+p.n).join('、')):tot?'全員到齊，可以出發！':'還沒有人報到。'}</p></div>${S.call.code?`<div class="qr">${qr(SITE+'#c-'+T+'-'+S.call.code+'-'+S.join)}</div>`:''}<p class="s" style="text-align:center">把這個畫面給大家用相機掃。每次點名都會換新的 QR。</p>`:'<p>按下開始後，這裡會出現 QR。大家用手機相機掃描，就會記錄點到。</p>'}</section>
  ${S.call&&tot?`<section><h2>幫忙代點</h2><p class="s">沒有手機的人，直接按名字。</p>${S.fams.map(f=>{const ps=mem().filter(p=>p.f===f&&S.joined.includes(p.id));return ps.length?`<div><h3 style="margin-bottom:6px">${esc(f.name)}</h3><div class="fam">${ps.map(p=>`<button data-a="here" data-v="${p.id}" aria-pressed="${S.call.here.includes(p.id)}">${esc(p.n)}</button>`).join('')}</div></div>`:''}).join('')}</section>`:''}
  <section><div class="r sb"><h2>報到狀況</h2><button data-a="famedit" data-v="">新增家庭</button></div><p>目前 ${tot} 人參加</p>${S.fams.map(fam).join('')}</section>
  <section><h2>邀請家人</h2><p>把連結貼到 LINE 群組，或讓家人掃 QR。加入之後才看得到行程。</p><button class="p" data-a="invite">複製邀請連結</button><details><summary>顯示報到 QR</summary><div class="qr">${qr(jl)}</div><button style="margin-top:12px" data-a="newqr">換一組新 QR</button><p class="s">換新後，舊的 QR 和連結不能再用。已經加入的手機不受影響。</p></details></section></div>`},
@@ -203,13 +215,13 @@ post(){const P={today:'今日行程',call:'集合點名',change:'最新聯絡',j
 more(){return `<div class="w"><section><h2>請 AI 整理行程</h2><ol class="steps"><li>先和 Claude 自由聊想去哪裡</li><li>把下面產生的代碼貼進同一個對話</li><li>把 Claude 回覆的行程代碼貼回來</li></ol>
  <label for="mode">想做什麼？</label><select id="mode"><option value="new">把對話內容變成全新行程</option><option value="fix">修改這裡現有的行程</option></select><label for="wish">補充要求（可以不填）</label><input id="wish" placeholder="例如：有小小孩，行程不要太趕"><label class="c" style="margin-top:8px"><input type="checkbox" id="wst">也寫小故事（代碼會變長）</label><button class="y" data-a="aicopy">產生代碼並複製</button></section>
  <section><h2>貼回行程代碼</h2><label for="aiin">Claude 回覆的內容，整段貼上就好</label><textarea id="aiin" class="sm"></textarea><button class="p" data-a="aicheck">生成行程卡</button><p id="aierr" class="err" role="alert"></p></section>
- <section><h2>主辦人連結</h2><p>換手機，或請另一個人一起當主辦人時使用。拿到的人可以改行程，請不要貼到群組。</p><div class="r"><button data-a="hostlink">複製主辦人連結</button><button data-a="rothost">換一組</button></div><details><summary>用手機掃描，成為主辦人</summary><div class="qr">${S.hostKey?qr(SITE+'#h-'+S.hostKey):''}</div></details></section><section><h2>開始新的旅行</h2><p>清空這次的行程、報到和點名，之前的家人要重新掃 QR 才能加入。</p><button data-a="newtrip">開始新的旅行</button></section></div>`}};
+ <section><h2>主辦人連結</h2><p>換手機，或請另一個人一起當主辦人時使用。拿到的人可以改這趟旅行的行程，請不要貼到群組。</p><div class="r"><button data-a="hostlink">複製主辦人連結</button><button data-a="rothost">換一組</button></div><details><summary>用手機掃描，成為主辦人</summary><div class="qr">${S.hostKey?qr(SITE+'#h-'+T+'-'+S.hostKey):''}</div></details></section><section><h2>這趟旅行</h2><p>可以複製成新的旅行再修改，原本的會留著。</p><div class="r"><button data-a="newtrip" data-v="copy">複製成新旅行</button><button class="t" style="color:var(--red)" data-a="deltrip">刪除這趟旅行</button></div></section></div>`}};
 
 const lines=d=>d.items.map(x=>`${x.time} ${x.name}${x.place?`\n　集合：${x.place}`:''}${x.move?`\n　交通：${x.move}`:''}`).join('\n');
 const post=k=>{const n=next(),d=S.days[n?n.di:0];return {today:()=>`【${S.title}】${dt(d.date)}\n`+(n?`\n▼ 下一次集合\n時間：${n.x.time}\n地點：${n.x.place||'另行通知'}（${n.x.name}）\n`:'')+`\n▼ 今日行程\n${lines(d)}`,
  call:()=>n?`【集合點名】\n時間：${n.x.time}\n地點：${n.x.place||'另行通知'}（${n.x.name}）\n\n到了請用手機相機掃主辦人的 QR。\n一支手機可以幫全家點到。`:'旅程已經結束，謝謝大家！',
  change:()=>S.notes.length?`【${S.title}】最新聯絡\n\n・${S.notes[0].t}`+(n?`\n\n下一站：${n.x.time} ${n.x.name}`:''):'目前沒有新的聯絡事項。',
- join:()=>`【${S.title}】報到\n${dt(S.days[0].date)}出發\n\n請點連結，選擇家庭並勾選參加的人。\n一家只要一個人操作就可以。\n${SITE}#j-${S.join}\n\n行程之後也在這個網站看，連結請不要轉傳給其他人。`,
+ join:()=>`【${S.title}】報到\n${dt(S.days[0].date)}出發\n\n請點連結，選擇家庭並勾選參加的人。\n一家只要一個人操作就可以。\n${SITE}#j-${T}-${S.join}\n\n行程之後也在這個網站看，連結請不要轉傳給其他人。`,
  full:()=>`【${S.title}】\n\n`+S.days.map((d,i)=>`第 ${i+1} 天 ${dt(d.date)}\n${lines(d)}`).join('\n\n')}[k]()};
 const IC={now:'<path d="M12 21s7-6.2 7-11.5A7 7 0 0 0 5 9.500C5 14.800 12 21 12 21z"/><circle cx="12" cy="9.500" r="2.500"/>',plan:'<circle cx="6" cy="6" r="2"/><circle cx="6" cy="18" r="2"/><path d="M6 8v8M12 6h8M12 18h8"/>',call:'<path d="M4 12.500l5 5L20 6.500"/>',post:'<path d="M4 5h16v11H10l-5 4v-4H4z"/>',more:'<path d="M12 3l2 6.500L20.500 12 14 14.500 12 21l-2-6.500L3.500 12 10 9.500z"/>'};
 const names={now:'現在',plan:'行程',call:'點名',post:'貼文',more:'AI 整理'};
@@ -217,7 +229,10 @@ const app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone
 const tipBox=()=>app()||!phone||store('ftp-tip')?'':`<section class="tip"><img src="icon.png" alt="" width="52" height="52"><div><b>放到主畫面，像 App 一樣用</b><p>${/ Line\//.test(navigator.userAgent)?'先從選單用 Safari 打開，再按分享、加入主畫面。':/Android/.test(navigator.userAgent)?'瀏覽器選單，加到主畫面。':'按分享，再選「加入主畫面」。'}</p></div><button class="t" data-a="tipoff" aria-label="關閉提示">關閉</button></section>`;
 const plain=()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
 const GATE={wait:['連線中','請稍等一下。'],qr:['這是家族專用的網站','請掃主辦人給的 QR，或點 LINE 群組裡的邀請連結。如果以前加入過，再掃一次就能回來。'],old:['這個 QR 或連結已經失效','請主辦人給你新的 QR 或連結。'],net:['連不上網站的資料','請確認網路，再重新整理頁面。']};
-const draw=()=>{$('seg').hidden=!host||!S;$('nav').parentElement.hidden=!S;if(!S){document.querySelector('.hero').hidden=false;$('htitle').textContent='家族旅行入口';$('hdate').textContent='';status('');const g=GATE[gate]||GATE.wait;$('m').innerHTML=`<div class="w" id="gate"><section><h2>${g[0]}</h2><p>${g[1]}</p>${gate==='qr'||gate==='old'?`<label for="gl">已經有連結的話，也可以貼在這裡</label><input id="gl" type="url" autocomplete="off" placeholder="貼上邀請連結"><p id="glerr" class="err" role="alert"></p><button class="p" data-a="golink">進入</button>`:''}</section></div>`;return}
+const today=()=>day0(),span=x=>dt(x.a)+(x.a===x.b?'':' 至 '+dt(x.b));
+const listView=()=>{const a=Object.keys(U.trips||{}).map(t=>({t,...(L[t]||{title:'讀取中',a:'',b:''})})),up=a.filter(x=>!x.b||x.b>=today()).sort((x,y)=>x.a<y.a?-1:1),old=a.filter(x=>x.b&&x.b<today()).sort((x,y)=>x.a<y.a?1:-1),card=x=>`<button class="trip" data-a="opent" data-v="${x.t}"><span><b>${esc(x.title)}</b><span class="s">${x.a?span(x):''}</span></span><span class="role ${U.trips[x.t].role==='host'?'h':''}">${U.trips[x.t].role==='host'?'主辦':'參加'}</span></button>`;
+ return `<div class="w"><section><div class="r sb"><h2>我的旅行</h2><button class="p" data-a="newtrip" data-v="">規劃新旅行</button></div>${up.map(card).join('')||'<p>目前沒有接下來的旅行。</p>'}</section>${old.length?`<section><h2>以前的旅行</h2>${old.map(card).join('')}</section>`:''}<section><h2>換手機或多一台裝置</h2><p>在另一台裝置打開這條連結，就能看到同一份旅行清單。這是你個人的連結，請不要傳給別人。</p><button data-a="mylink">複製我的連結</button></section></div>`};
+const draw=()=>{const li=view==='list'&&P;$('st').textContent=conn;$('trips').hidden=li||!P||!Object.keys(U.trips||{}).length;$('seg').hidden=li||!host||!S;$('nav').parentElement.hidden=li||!S;if(li){document.querySelector('.hero').hidden=true;$('m').innerHTML=listView();return}if(!S){document.querySelector('.hero').hidden=false;$('htitle').textContent='家族旅行入口';$('hdate').textContent='';$('st').textContent='';const g=GATE[gate]||GATE.wait;$('m').innerHTML=`<div class="w" id="gate"><section><h2>${g[0]}</h2><p>${g[1]}</p>${gate==='qr'||gate==='old'?`<label for="gl">已經有連結的話，也可以貼在這裡</label><input id="gl" type="url" autocomplete="off" placeholder="貼上邀請連結"><p id="glerr" class="err" role="alert"></p><button class="p" data-a="golink">進入</button>`:''}</section></div>`;return}
  const tabs=S.role==='h'?['now','plan','call','post','more']:['now','plan','call'];if(!tabs.includes(S.tab))S.tab='now';
  $('htitle').textContent=S.title;$('hdate').textContent=dt(S.days[0].date)+' 至 '+dt(S.days.at(-1).date);
  document.querySelector('.hero').hidden=S.tab!=='now';for(const r of['p','h'])$('role-'+r).setAttribute('aria-pressed',S.role===r);
@@ -227,7 +242,7 @@ const foot=(a,v,t)=>`<p id="derr" class="err" role="alert"></p><div class="r" st
 const copy=async t=>{try{await navigator.clipboard.writeText(t);toast('已複製')}catch{open(`<h2>請手動複製</h2><textarea id="man" readonly>${esc(t)}</textarea><button data-a="close">關閉</button>`);$('man').select()}};
 const bad=t=>{$('derr').textContent=t};
 const scan=(k,fid)=>{const f=S.fams.find(f=>f.id===fid),neu=!f&&(fid==='new'||!S.fams.length),ids=f?f.m.map((n,i)=>({n,id:pid(f,i)})):[],any=ids.some(p=>S.joined.includes(p.id));
- open(`<h2>${k==='join'?'誰會參加？':'誰已經到了？'}</h2><label for="sf">你是哪一家</label><select id="sf" data-k="${k}">${!f&&!neu?'<option value="">請選擇</option>':''}${S.fams.map(x=>`<option value="${x.id}" ${x===f?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="new" ${neu?'selected':''}>新增我們家</option></select>${neu?famForm({name:'',m:[]}):`<div id="who" style="margin-top:10px">${ids.map(p=>`<label class="c"><input type="checkbox" value="${p.id}" ${!any||S.joined.includes(p.id)?'checked':''}>${esc(p.n)}</label>`).join('')}</div>`}${f||neu?foot('scanok',k,k==='join'?'完成報到':'點到'):''}`)};
+ open(`<h2>${k==='join'?'誰會參加？':'誰已經到了？'}</h2><label for="sf">你是哪一家</label><select id="sf" data-k="${k}">${!f&&!neu?'<option value="">請選擇</option>':''}${S.fams.map(x=>`<option value="${x.id}" ${x===f?'selected':''}>${esc(x.name)}</option>`).join('')}<option value="new" ${neu?'selected':''}>新增我們家</option></select>${neu?famForm(U.fam?{name:U.fam.name,m:Object.values(U.fam.m)}:{name:'',m:[]}):`<div id="who" style="margin-top:10px">${ids.map(p=>`<label class="c"><input type="checkbox" value="${p.id}" ${!any||S.joined.includes(p.id)?'checked':''}>${esc(p.n)}</label>`).join('')}</div>`}${f||neu?foot('scanok',k,k==='join'?'完成報到':'點到'):'<button data-a="close" style="margin-top:14px">取消</button>'}`)};
 const famForm=f=>`<label for="fn">家庭名稱</label><input id="fn" maxlength="30" placeholder="例如：林家" value="${esc(f.name)}"><label for="fm">成員，用頓號分開</label><input id="fm" placeholder="例如：爸爸、媽媽、小安" value="${esc(f.m.join('、'))}">`;
 const readFam=o=>{const name=$('fn').value.trim().slice(0,30),m=[...new Set($('fm').value.split(/[、,，\s]+/).map(x=>x.trim().slice(0,30)).filter(Boolean))];if(!name||!m.length)return null;return{id:o?.id||uid(),name,m,k:m.map((n,x)=>{const i=o?o.m.indexOf(n):-1;return i<0?String.fromCharCode(97+Math.min(x,25))+uid():o.k[i]})}};
 const A={
@@ -256,20 +271,29 @@ edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:6
  up(v){A.swap(v,-1)},down(v){A.swap(v,1)},swap(v,k){tryAct('已交換順序，時間也重新排好',()=>{const f=find(v),a=S.days[f.di].items,o=a[f.i+k];[f.x.time,o.time]=[o.time,f.x.time];a[f.i]=o;a[f.i+k]=f.x;return flow(f.di)})},
  startcall(){act('已開始點名',()=>S.call={id:uid(),code:key(12),here:[]})},endcall(){act('點名結束',()=>S.call=null)},
  here(v){const o=JSON.stringify(S),h=S.call.here,i=h.indexOf(v);i<0?h.push(v):h.splice(i,1);done(o)},
- golink(){const m=/#([hjc]-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?)/.exec($('gl').value);if(!m)return $('glerr').textContent='這不是邀請連結，請把整條連結貼上。';plain();location.hash=m[1]},
+ golink(){const v=$('gl').value,m=/#([hjcp]-[A-Za-z0-9-]+)/.exec(v);if(!m||!lnk(v))return $('glerr').textContent='這不是邀請連結，請把整條連結貼上。';plain();location.hash=m[1]},
  tipoff(){store('ftp-tip',1);draw()},
- invite(){copy(post('join'))},hostlink(){copy(SITE+'#h-'+S.hostKey)},
- async rothost(){if(await commit({'secrets/host':key(28),passes:null}))toast('已換新，舊的主辦人連結不能再用')},
+ invite(){copy(post('join'))},hostlink(){copy(SITE+'#h-'+T+'-'+S.hostKey)},
+ async rothost(){if(await commit({'secrets/host':key(28)}))toast('已換新，舊的主辦人連結不能再用')},
  async newqr(){if(await commit({'secrets/join':key(28)}))toast('已換新 QR，舊的不能再用')},
- newtrip(){open(`<h2>開始新的旅行</h2><p class="err">這次的行程、報到和點名會全部清空，不能復原。</p><label for="nn">旅行名稱</label><input id="nn"><label for="nd">出發日期</label><input id="nd" type="date"><label class="c" style="margin-top:8px"><input type="checkbox" id="nf" checked>保留家庭名單</label>`+foot('newtripok','','清空並開始'))},
- async newtripok(){const n=$('nn').value.trim(),d=$('nd').value;if(!n||!d)return bad('請填寫名稱和日期。');if(!fb)return bad('還沒連上，請稍後再試。');const keepF=$('nf').checked;close();
-  const o={'trip/plan':JSON.stringify({title:n,days:[{date:d,items:[]}],notes:[]}),'trip/joined':null,'trip/here':null,'trip/call':null,'trip/props':null,'hostonly/pool':'[]','secrets/call':null,'passes':null,'secrets/join':key(28)};if(!keepF)o['trip/fams']=null;
-  const m=(await fb.get(fb.ref(fb.db,'members'))).val()||{};for(const u in m)if(m[u].role!=='host')o['members/'+u]=null;if(await commit(o)){undo=null;S.tab='plan';S.day=0;save();draw();toast('新的旅行準備好了')}},
+trips(){if(!fb)return toast('還沒連上，請稍後再試');view='list';draw();scrollTo(0,0);loadList()},opent(v){if(v===T&&S){view='trip';return draw()}if(!fb)return toast('還沒連上，請稍後再試');openTrip(v)},
+ async mylink(){try{const k=(await fb.get(fb.ref(fb.db,`v2/people/${P}/key`))).val();copy(SITE+'#p-'+P+'-'+k)}catch{toast('還沒連上，請稍後再試')}},
+ newtrip(v){const ts=Object.keys(U.trips).filter(t=>L[t]).sort((a,b)=>L[a].a<L[b].a?1:-1),c=v==='copy'?T:'';open(`<h2>規劃新旅行</h2><p>你會是這趟旅行的主辦人。</p><label for="nn">旅行名稱</label><input id="nn" maxlength="60" placeholder="例如：沖繩家族旅行"><label for="nd">出發日期</label><input id="nd" type="date"><label for="nc">總共幾天</label><input id="nc" type="number" min="1" max="30" inputmode="numeric" value="${c?S.days.length:2}"><label for="nf">從以前的旅行沿用</label><select id="nf"><option value="">不沿用</option>${ts.map(t=>`<option value="${t}" ${t===(c||T||ts[0])?'selected':''}>${esc(L[t].title)}</option>`).join('')}</select><label class="c" style="margin-top:8px"><input type="checkbox" id="nk1" checked>家庭名單</label><label class="c"><input type="checkbox" id="nk2" ${c?'checked':''}>行程卡（日期會換成新的）</label>`+foot('newtripok','','建立旅行'))},
+ async newtripok(){const n=$('nn').value.trim(),d=$('nd').value,c=Math.round(+$('nc').value),from=$('nf').value,kf=$('nk1').checked,kp=$('nk2').checked;if(!n||!d||!(c>=1&&c<=30))return bad('請填寫名稱、日期，天數為 1 到 30 天。');if(!fb)return bad('還沒連上，請稍後再試。');
+  const t=key(12),rf=x=>fb.ref(fb.db,x),g=async x=>(await fb.get(rf(x))).val();close();toast('建立中');try{
+   const p=from&&kp?JSON.parse(await g(`v2/trip/${from}/plan`)||'{}'):{},fams=from&&kf?await g(`v2/trip/${from}/fams`):null,fresh=x=>({...x,id:uid(),done:false}),src=(p.days||[]).map(x=>(x.items||[]).map(fresh)),days=[];
+   for(let i=0;i<c;i++){const y=new Date(d+'T12:00');y.setDate(y.getDate()+i);days.push({date:`${y.getFullYear()}-${String(y.getMonth()+1).padStart(2,'0')}-${String(y.getDate()).padStart(2,'0')}`,items:src[i]||[]})}
+   let pool=src.slice(c).flat();if(from&&kp&&U.trips[from].role==='host')pool.push(...JSON.parse(await g(`v2/hostonly/${from}/pool`)||'[]').map(fresh));
+   const me=fams&&U.trips[from].me;await fb.set(rf(`v2/members/${t}/${P}`),{role:'host',key:'new'});await fb.set(rf(`v2/users/${P}/trips/${t}`),{at:Date.now(),...(me?{me}:{})});
+   await fb.update(rf('/'),{[`v2/secrets/${t}/host`]:key(28),[`v2/secrets/${t}/join`]:key(28),[`v2/trip/${t}/plan`]:JSON.stringify({title:n,days,notes:[]}),[`v2/hostonly/${t}/pool`]:JSON.stringify(pool),...(fams?{[`v2/trip/${t}/fams`]:fams}:{})});
+   U.trips[t]={at:Date.now(),role:'host',...(me?{me}:{})};store('ftp-user',{P,U});openTrip(t,()=>{S.tab='plan';save();draw();toast('新旅行建立好了')})}catch(e){console.warn(e);toast('沒有建立成功，請再試一次')}},
+ deltrip(){open(`<h2>刪除「${esc(S.title)}」？</h2><p class="err">行程、報到和點名紀錄會從所有人的手機上消失，不能復原。</p><p>旅行結束後不用刪除，會自動移到「以前的旅行」。</p>`+foot('deltripok','','永久刪除'))},
+ async deltripok(){const t=T;close();subs.forEach(f=>f());subs=[];try{await fb.update(fb.ref(fb.db),{[`v2/trip/${t}`]:null,[`v2/hostonly/${t}`]:null,[`v2/secrets/${t}`]:null,[`v2/members/${t}`]:null,[`v2/users/${P}/trips/${t}`]:null});delete U.trips[t];delete L[t];store('ftp-list',L);store('ftp-cache',null);store('ftp-user',{P,U});T=null;S=null;if(Object.keys(U.trips).length){view='list';draw()}else shut('qr');toast('已刪除')}catch{openTrip(t);toast('沒有刪除成功，請再試一次')}},
  famedit(v){const f=S.fams.find(f=>f.id===v);open(`<h2>${f?'修改名單':'新增家庭'}</h2>${famForm(f||{name:'',m:[]})}`+foot('famok',v,'儲存')+(f&&S.role==='h'?`<button class="t" style="color:var(--red)" data-a="famdel" data-v="${v}">刪除這一家</button>`:''))},
  famok(v){const o=S.fams.find(f=>f.id===v),f=readFam(o);if(!f)return bad('請填寫家庭名稱和至少一位成員。');close();act('名單已儲存',()=>{if(o)Object.assign(o,f);else{S.fams.push(f);S.joined.push(...f.m.map((_,i)=>pid(f,i)))}const ok=mem().map(p=>p.id);S.joined=S.joined.filter(i=>ok.includes(i))})},
  famdel(v){close();act('已刪除',()=>{S.fams=S.fams.filter(f=>f.id!==v);S.joined=S.joined.filter(i=>!i.startsWith(v+'_'))})},
- scan(v){scan(v,S.me)},
- scanok(v){const neu=$('sf').value==='new',f=neu?readFam():null,id=neu?f?.id:$('sf').value;if(neu&&!f)return bad('請填寫家庭名稱和至少一位成員。');const on=neu?f.m.map((_,i)=>pid(f,i)):[...$('who').querySelectorAll(':checked')].map(e=>e.value);if(v==='call'&&!on.length)return bad('請至少勾選一個人。');if(v==='call'&&!S.call)return bad('點名已經結束。');close();
+ scan(v){scan(v,myFam())},
+ scanok(v){const neu=$('sf').value==='new',f=neu?readFam():null,id=neu?f?.id:$('sf').value;if(neu&&!f)return bad('請填寫家庭名稱和至少一位成員。');const on=neu?f.m.map((_,i)=>pid(f,i)):[...$('who').querySelectorAll(':checked')].map(e=>e.value);if(v==='call'&&!on.length)return bad('請至少勾選一個人。');if(v==='call'&&!S.call)return bad('點名已經結束。');close();const g=f||S.fams.find(x=>x.id===id);if(fb&&g){U.fam={name:g.name,m:[...g.m]};fb.set(fb.ref(fb.db,`v2/users/${P}/fam`),U.fam).catch(()=>{})}
   act(v==='join'?'報到完成，路上見！':'點到完成',()=>{S.me=id;if(neu)S.fams.push(f);const has=[...new Set([...S.joined,...on])];S.joined=v==='join'?has.filter(i=>!i.startsWith(id+'_')||on.includes(i)):has;if(v==='call')S.call.here=[...new Set([...S.call.here,...on])]})},
  copy(v){copy($(v).value)},
 aicopy(){const w=$('wish').value.trim(),fix=$('mode').value==='fix',st=$('wst').checked,c=v=>String(v??'').replace(/[|\s]+/g,' ').trim();
