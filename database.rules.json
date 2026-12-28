@@ -203,6 +203,60 @@
             ".validate": false
           }
         }
+      },
+      "admin": {
+        ".read": "auth != null && data.val() === root.child('v2/devices/' + auth.uid + '/p').val()",
+        ".write": "auth != null && !data.exists() && newData.isString() && newData.val() === root.child('v2/devices/' + auth.uid + '/p').val()"
+      },
+      "reports": {
+        ".read": "auth != null && root.child('v2/admin').val() === root.child('v2/devices/' + auth.uid + '/p').val()",
+        "$r": {
+          ".write": "(auth != null && root.child('v2/admin').val() === root.child('v2/devices/' + auth.uid + '/p').val()) || (auth != null && !data.exists() && newData.exists() && newData.child('p').val() === root.child('v2/devices/' + auth.uid + '/p').val() && root.child('v2/users/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/trips').exists())",
+          ".validate": "newData.hasChildren(['p', 'at', 'kind', 'text', 'spec'])",
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "at": {
+            ".validate": "newData.val() === now || newData.val() === data.val()"
+          },
+          "kind": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 2000"
+          },
+          "spec": {
+            ".validate": "newData.isString() && newData.val().length <= 8000"
+          },
+          "who": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "shot": {
+            ".validate": "newData.isBoolean()"
+          },
+          "st": {
+            ".validate": "newData.isString() && newData.val().length <= 10"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "shots": {
+        ".read": "auth != null && root.child('v2/admin').val() === root.child('v2/devices/' + auth.uid + '/p').val()",
+        "$r": {
+          ".write": "(auth != null && root.child('v2/admin').val() === root.child('v2/devices/' + auth.uid + '/p').val()) || (auth != null && !data.exists() && newData.exists() && newData.child('p').val() === root.child('v2/devices/' + auth.uid + '/p').val() && root.child('v2/users/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/trips').exists())",
+          ".validate": "newData.hasChildren(['p', 'img'])",
+          "p": {
+            ".validate": "newData.isString() && newData.val().length <= 40"
+          },
+          "img": {
+            ".validate": "newData.isString() && newData.val().length <= 900000"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
       }
     }
   }
