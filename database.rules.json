@@ -21,7 +21,7 @@
       ".read": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
       "$u": {
         ".read": "auth != null && auth.uid === $u",
-        ".write": "auth != null && ((auth.uid === $u && newData.child('role').val() === 'host' && !root.child('secrets/host').exists()) || (auth.uid === $u && newData.child('role').val() === 'host' && newData.child('key').val() === root.child('secrets/host').val()) || (auth.uid === $u && newData.child('role').val() === 'member' && newData.child('key').val() === root.child('secrets/join').val()) || (root.child('members/' + auth.uid + '/role').val() === 'host' && !newData.exists()))",
+        ".write": "auth != null && ((auth.uid === $u && newData.child('role').val() === 'host' && !root.child('secrets/host').exists()) || (auth.uid === $u && newData.child('role').val() === 'host' && newData.child('key').val() === root.child('secrets/host').val()) || (auth.uid === $u && newData.child('role').val() === 'member' && newData.child('key').val() === root.child('secrets/join').val()) || (root.child('members/' + auth.uid + '/role').val() === 'host' && !newData.exists()) || (auth.uid === $u && newData.child('key').isString() && newData.child('role').val() === root.child('passes/' + newData.child('key').val() + '/role').val() && root.child('passes/' + newData.child('key').val() + '/at').val() > now - 7200000))",
         ".validate": "newData.child('role').isString() && newData.child('key').isString()"
       }
     },
@@ -113,6 +113,13 @@
       },
       "$other": {
         ".validate": false
+      }
+    },
+    "passes": {
+      ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+      "$p": {
+        ".write": "auth != null && root.child('members/' + auth.uid).exists() && (!newData.exists() || newData.child('role').val() === 'member' || root.child('members/' + auth.uid + '/role').val() === 'host')",
+        ".validate": "$p.length >= 20 && newData.child('at').val() === now && (newData.child('role').val() === 'host' || newData.child('role').val() === 'member')"
       }
     }
   }
