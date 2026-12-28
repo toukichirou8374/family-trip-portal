@@ -1,0 +1,119 @@
+{
+  "rules": {
+    ".read": false,
+    ".write": false,
+    "secrets": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+      "host": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host' && newData.exists()",
+        ".validate": "newData.isString() && newData.val().length >= 20"
+      },
+      "join": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host' && newData.exists()",
+        ".validate": "newData.isString() && newData.val().length >= 20"
+      },
+      "call": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        ".validate": "newData.isString() && newData.val().length >= 10"
+      }
+    },
+    "members": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+      "$u": {
+        ".read": "auth != null && auth.uid === $u",
+        ".write": "auth != null && ((auth.uid === $u && newData.child('role').val() === 'host' && !root.child('secrets/host').exists()) || (auth.uid === $u && newData.child('role').val() === 'host' && newData.child('key').val() === root.child('secrets/host').val()) || (auth.uid === $u && newData.child('role').val() === 'member' && newData.child('key').val() === root.child('secrets/join').val()) || (root.child('members/' + auth.uid + '/role').val() === 'host' && !newData.exists()))",
+        ".validate": "newData.child('role').isString() && newData.child('key').isString()"
+      }
+    },
+    "proof": {
+      "$u": {
+        ".write": "auth != null && auth.uid === $u && root.child('members/' + auth.uid).exists() && newData.isString() && newData.val() === root.child('secrets/call').val()"
+      }
+    },
+    "hostonly": {
+      ".read": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+      ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+      "pool": {
+        ".validate": "newData.isString() && newData.val().length < 300000"
+      },
+      "$other": {
+        ".validate": false
+      }
+    },
+    "trip": {
+      ".read": "auth != null && root.child('members/' + auth.uid).exists()",
+      "plan": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        ".validate": "newData.isString() && newData.val().length < 300000"
+      },
+      "call": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        "id": {
+          ".validate": "newData.isString() && newData.val().length < 40"
+        },
+        "$other": {
+          ".validate": false
+        }
+      },
+      "joined": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        "$p": {
+          ".write": "auth != null && root.child('members/' + auth.uid).exists()",
+          ".validate": "newData.val() === true"
+        }
+      },
+      "here": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        "$c": {
+          "$p": {
+            ".write": "auth != null && root.child('members/' + auth.uid).exists() && root.child('trip/call/id').val() === $c && root.child('secrets/call').exists() && root.child('proof/' + auth.uid).val() === root.child('secrets/call').val() && newData.exists()",
+            ".validate": "newData.val() === true"
+          }
+        }
+      },
+      "fams": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        "$f": {
+          ".write": "auth != null && root.child('members/' + auth.uid).exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['name', 'm'])",
+          "name": {
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+          },
+          "m": {
+            "$k": {
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 30"
+            }
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "props": {
+        ".write": "auth != null && root.child('members/' + auth.uid + '/role').val() === 'host'",
+        "$i": {
+          ".write": "auth != null && root.child('members/' + auth.uid).exists() && !data.exists() && newData.exists()",
+          ".validate": "newData.hasChildren(['from', 'text', 'min', 'at'])",
+          "from": {
+            ".validate": "newData.isString() && newData.val().length <= 30"
+          },
+          "text": {
+            ".validate": "newData.isString() && newData.val().length <= 300"
+          },
+          "min": {
+            ".validate": "newData.isNumber() && newData.val() >= 0 && newData.val() <= 60"
+          },
+          "at": {
+            ".validate": "newData.isNumber()"
+          },
+          "$other": {
+            ".validate": false
+          }
+        }
+      },
+      "$other": {
+        ".validate": false
+      }
+    }
+  }
+}
