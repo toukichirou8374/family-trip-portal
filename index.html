@@ -5,6 +5,10 @@
 <title>家族旅行入口</title>
 <meta name="description" content="家族旅行用的行程、報到、點名和聯絡網站。">
 <meta name="robots" content="noindex,nofollow">
+<meta name="apple-mobile-web-app-title" content="家族旅行">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<link rel="apple-touch-icon" href="icon.png">
+<link rel="icon" href="icon.png">
 <meta name="viewport" content="width=device-width,initial-scale=1">
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Huninn&family=Noto+Sans+TC:wght@400;500;700&display=swap">
 <style>
@@ -173,7 +177,7 @@ plan(){const h=S.role==='h',d=S.days[S.day],n=next(),a=d.items;return `<div clas
  ${h?`<section><div class="r sb"><h2>備用卡片</h2><button data-a="edit" data-v="">做新卡片</button></div><p class="s">還沒決定的點子先放這裡，想去時再接進行程。</p><div class="pool">${S.pool.map(x=>`<article><h3>${esc(x.name)}</h3><p class="s">${esc([x.move,x.stay?`停留 ${x.stay} 分鐘`:''].filter(Boolean).join('・'))}</p><div class="r" style="margin-top:8px"><button class="p" data-a="link" data-v="${x.id}|${a.length}">接到這天</button><button data-a="edit" data-v="${x.id}">編輯</button></div></article>`).join('')||'<p>目前沒有備用卡片。</p>'}</div></section>`:''}</div>`},
 call(){const h=S.role==='h',fam=f=>{const j=f.m.filter((_,i)=>S.joined.includes(pid(f,i)));return `<div class="r sb"><div><b>${esc(f.name)}</b><p>${j.length?esc(j.join('、')):'<span class="tag">尚未報到</span>'}</p></div><button data-a="famedit" data-v="${f.id}">修改名單</button></div>`};
  if(!h){const f=S.fams.find(f=>f.id===S.me);return `<div class="w"><section><h2>我們家</h2>${f?fam(f):'<p>還沒有報到。</p>'}<button class="${f?'':'p'}" data-a="scan" data-v="join">${f?'更改誰會參加':'開始報到'}</button></section>
- <section><h2>現場點名</h2><p>${S.call?'開始點名了。請用手機相機掃主辦人手機上的 QR，再點跳出來的連結。':'主辦人還沒有開始點名。'}</p></section></div>`}
+ <section><h2>現場點名</h2><p>${S.call?'開始點名了。請用手機相機掃主辦人手機上的 QR，再點跳出來的連結。':'主辦人還沒有開始點名。'}</p></section>${homeBox()}</div>`}
  const tot=S.joined.length,miss=missing(),jl=SITE+'#j-'+S.join;
  return `<div class="w"><section><div class="r sb"><h2>點名</h2><button class="${S.call?'':'p'}" data-a="${S.call?'endcall':'startcall'}">${S.call?'結束點名':'開始點名'}</button></div>
  ${S.call?`<div class="r" style="gap:20px;align-items:end"><span class="num">${tot-miss.length}/${tot}</span><p>${miss.length?'還差：'+esc(miss.map(p=>p.f.name+p.n).join('、')):tot?'全員到齊，可以出發！':'還沒有人報到。'}</p></div>${S.call.code?`<div class="qr">${qr(SITE+'#c-'+S.call.code+'-'+S.join)}</div>`:''}<p class="s" style="text-align:center">把這個畫面給大家用相機掃。每次點名都會換新的 QR。</p>`:'<p>按下開始後，這裡會出現 QR。大家用手機相機掃描，就會記錄點到。</p>'}</section>
@@ -184,7 +188,7 @@ post(){const P={today:'今日行程',call:'集合點名',change:'最新聯絡',j
 more(){return `<div class="w"><section><h2>請 AI 整理行程</h2><ol class="steps"><li>先和 Claude 自由聊想去哪裡</li><li>把下面產生的代碼貼進同一個對話</li><li>把 Claude 回覆的行程代碼貼回來</li></ol>
  <label for="mode">想做什麼？</label><select id="mode"><option value="new">把對話內容變成全新行程</option><option value="fix">修改這裡現有的行程</option></select><label for="wish">補充要求（可以不填）</label><input id="wish" placeholder="例如：有小小孩，行程不要太趕"><label class="c" style="margin-top:8px"><input type="checkbox" id="wst">也寫小故事（代碼會變長）</label><button class="y" data-a="aicopy">產生代碼並複製</button></section>
  <section><h2>貼回行程代碼</h2><label for="aiin">Claude 回覆的內容，整段貼上就好</label><textarea id="aiin" class="sm"></textarea><button class="p" data-a="aicheck">生成行程卡</button><p id="aierr" class="err" role="alert"></p></section>
- <section><h2>主辦人連結</h2><p>換手機，或請另一個人一起當主辦人時使用。拿到的人可以改行程，請不要貼到群組。</p><div class="r"><button data-a="hostlink">複製主辦人連結</button><button data-a="rothost">換一組</button></div><details><summary>用手機掃描，成為主辦人</summary><div class="qr">${S.hostKey?qr(SITE+'#h-'+S.hostKey):''}</div></details></section><section><h2>開始新的旅行</h2><p>清空這次的行程、報到和點名，之前的家人要重新掃 QR 才能加入。</p><button data-a="newtrip">開始新的旅行</button></section></div>`}};
+ ${homeBox()}<section><h2>主辦人連結</h2><p>換手機，或請另一個人一起當主辦人時使用。拿到的人可以改行程，請不要貼到群組。</p><div class="r"><button data-a="hostlink">複製主辦人連結</button><button data-a="rothost">換一組</button></div><details><summary>用手機掃描，成為主辦人</summary><div class="qr">${S.hostKey?qr(SITE+'#h-'+S.hostKey):''}</div></details></section><section><h2>開始新的旅行</h2><p>清空這次的行程、報到和點名，之前的家人要重新掃 QR 才能加入。</p><button data-a="newtrip">開始新的旅行</button></section></div>`}};
 
 const lines=d=>d.items.map(x=>`${x.time} ${x.name}${x.place?`\n　集合：${x.place}`:''}${x.move?`\n　交通：${x.move}`:''}`).join('\n');
 const post=k=>{const n=next(),d=S.days[n?n.di:0];return {today:()=>`【${S.title}】${dt(d.date)}\n`+(n?`\n▼ 下一次集合\n時間：${n.x.time}\n地點：${n.x.place||'另行通知'}（${n.x.name}）\n`:'')+`\n▼ 今日行程\n${lines(d)}`,
@@ -193,8 +197,13 @@ const post=k=>{const n=next(),d=S.days[n?n.di:0];return {today:()=>`【${S.title
  join:()=>`【${S.title}】報到\n${dt(S.days[0].date)}出發\n\n請點連結，選擇家庭並勾選參加的人。\n一家只要一個人操作就可以。\n${SITE}#j-${S.join}\n\n行程之後也在這個網站看，連結請不要轉傳給其他人。`,
  full:()=>`【${S.title}】\n\n`+S.days.map((d,i)=>`第 ${i+1} 天 ${dt(d.date)}\n${lines(d)}`).join('\n\n')}[k]()};
 const names={now:'現在',plan:'行程',call:'點名',post:'貼文',more:'AI 整理'};
+// 主畫面 App 和 Safari 的資料是分開的，所以加入主畫面時，網址要暫時帶著鑰匙。關掉說明就拿掉，避免從分享鍵外流
+const app=()=>navigator.standalone===true||matchMedia('(display-mode: standalone)').matches;
+const homeBox=()=>app()?'':'<section><h2>放到主畫面</h2><p>像 App 一樣，從手機桌面直接打開。</p><button data-a="home">加到主畫面</button></section>';
+const plain=()=>{try{history.replaceState(null,'',location.pathname+location.search)}catch{}};
+$('dlg').addEventListener('close',plain);
 const GATE={wait:['連線中','請稍等一下。'],qr:['這是家族專用的網站','請掃主辦人給的 QR，或點 LINE 群組裡的邀請連結。如果以前加入過，再掃一次就能回來。'],old:['這個 QR 或連結已經失效','請主辦人給你新的 QR 或連結。'],net:['連不上網站的資料','請確認網路，再重新整理頁面。']};
-const draw=()=>{$('seg').hidden=!host||!S;$('nav').parentElement.hidden=!S;if(!S){document.querySelector('.hero').hidden=false;$('htitle').textContent='家族旅行入口';$('hdate').textContent='';status('');const g=GATE[gate]||GATE.wait;$('m').innerHTML=`<div class="w" id="gate"><section><h2>${g[0]}</h2><p>${g[1]}</p></section></div>`;return}
+const draw=()=>{$('seg').hidden=!host||!S;$('nav').parentElement.hidden=!S;if(!S){document.querySelector('.hero').hidden=false;$('htitle').textContent='家族旅行入口';$('hdate').textContent='';status('');const g=GATE[gate]||GATE.wait;$('m').innerHTML=`<div class="w" id="gate"><section><h2>${g[0]}</h2><p>${g[1]}</p>${gate==='qr'||gate==='old'?`<label for="gl">已經有連結的話，也可以貼在這裡</label><input id="gl" type="url" autocomplete="off" placeholder="貼上邀請連結"><p id="glerr" class="err" role="alert"></p><button class="p" data-a="golink">進入</button>`:''}</section></div>`;return}
  const tabs=S.role==='h'?['now','plan','call','post','more']:['now','plan','call'];if(!tabs.includes(S.tab))S.tab='now';
  $('htitle').textContent=S.title;$('hdate').textContent=dt(S.days[0].date)+' 至 '+dt(S.days.at(-1).date);
  document.querySelector('.hero').hidden=S.tab!=='now';for(const r of['p','h'])$('role-'+r).setAttribute('aria-pressed',S.role===r);
@@ -233,6 +242,9 @@ edit(v,at){const x=v?(find(v)?.x||S.pool.find(x=>x.id===v)):{time:'12:00',stay:6
  up(v){A.swap(v,-1)},down(v){A.swap(v,1)},swap(v,k){tryAct('已交換順序，時間也重新排好',()=>{const f=find(v),a=S.days[f.di].items,o=a[f.i+k];[f.x.time,o.time]=[o.time,f.x.time];a[f.i]=o;a[f.i+k]=f.x;return flow(f.di)})},
  startcall(){act('已開始點名',()=>S.call={id:uid(),code:key(12),here:[]})},endcall(){act('點名結束',()=>S.call=null)},
  here(v){const o=JSON.stringify(S),h=S.call.here,i=h.indexOf(v);i<0?h.push(v):h.splice(i,1);done(o)},
+ golink(){const m=/#([hjc]-[A-Za-z0-9]+(?:-[A-Za-z0-9]+)?)/.exec($('gl').value);if(!m)return $('glerr').textContent='這不是邀請連結，請把整條連結貼上。';plain();location.hash=m[1]},
+ async home(){if(!fb)return toast('還沒連上，請稍後再試');let k=host?'h-'+S.hostKey:'';if(!host)try{k='j-'+(await fb.get(fb.ref(fb.db,'members/'+fb.me))).val().key}catch{return toast('還沒連上，請稍後再試')}
+  open(`<h2>加到主畫面</h2><p>請先不要關掉這個說明，直接操作：</p><ol class="steps"><li>按 Safari 的分享按鈕</li><li>選「加入主畫面」（ホーム画面に追加）</li><li>按「加入」，再從桌面打開</li></ol><p class="s" style="margin-top:12px">如果是在 LINE 或其他 App 裡看到這頁，請先用 Safari 打開。${host?'現在的網址帶有主辦人權限，請不要分享給別人。':''}</p><button data-a="close" style="margin-top:14px">完成</button>`);history.replaceState(null,'',location.pathname+location.search+'#'+k)},
  invite(){copy(post('join'))},hostlink(){copy(SITE+'#h-'+S.hostKey)},
  async rothost(){if(await commit({'secrets/host':key(28)}))toast('已換新，舊的主辦人連結不能再用')},
  async newqr(){if(await commit({'secrets/join':key(28)}))toast('已換新 QR，舊的不能再用')},
