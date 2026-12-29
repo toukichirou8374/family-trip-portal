@@ -73,6 +73,10 @@
             "$other": {
               ".validate": false
             }
+          },
+          "name": {
+            ".write": "auth != null && $p === root.child('v2/devices/' + auth.uid + '/p').val()",
+            ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
           }
         }
       },
@@ -81,9 +85,14 @@
           ".write": "auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/role').val() === 'host' && !newData.exists()",
           "$p": {
             ".read": "auth != null && $p === root.child('v2/devices/' + auth.uid + '/p').val()",
-            ".write": "auth != null && $p === root.child('v2/devices/' + auth.uid + '/p').val() && newData.exists() && ((newData.child('role').val() === 'host' && newData.child('key').val() === root.child('v2/secrets/' + $t + '/host').val()) || (newData.child('role').val() === 'member' && newData.child('key').val() === root.child('v2/secrets/' + $t + '/join').val()) || (newData.child('role').val() === 'host' && newData.child('key').val() === 'new' && $t.length >= 12 && !root.child('v2/secrets/' + $t).exists() && !root.child('v2/trip/' + $t).exists() && root.child('v2/users/' + $p + '/trips').exists()) || ($t === 't1' && newData.child('key').val() === 'legacy' && newData.child('role').val() === root.child('members/' + auth.uid + '/role').val()))",
-            ".validate": "newData.child('role').isString() && newData.child('key').isString()"
-          }
+            ".write": "(auth != null && $p === root.child('v2/devices/' + auth.uid + '/p').val() && newData.exists() && ((newData.child('role').val() === 'host' && newData.child('key').val() === root.child('v2/secrets/' + $t + '/host').val()) || (newData.child('role').val() === 'member' && newData.child('key').val() === root.child('v2/secrets/' + $t + '/join').val()) || (newData.child('role').val() === 'host' && newData.child('key').val() === 'new' && $t.length >= 12 && !root.child('v2/secrets/' + $t).exists() && !root.child('v2/trip/' + $t).exists()) || ($t === 't1' && newData.child('key').val() === 'legacy' && newData.child('role').val() === root.child('members/' + auth.uid + '/role').val()))) || (auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/role').val() === 'host' && $p !== root.child('v2/devices/' + auth.uid + '/p').val() && data.exists() && !newData.exists())",
+            ".validate": "newData.child('role').isString() && newData.child('key').isString()",
+            "role": {
+              ".write": "auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/role').val() === 'host' && $p !== root.child('v2/devices/' + auth.uid + '/p').val() && data.exists() && newData.exists()",
+              ".validate": "newData.val() === 'host' || newData.val() === 'member'"
+            }
+          },
+          ".read": "auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/role').val() === 'host'"
         }
       },
       "secrets": {
@@ -201,6 +210,12 @@
           },
           "$other": {
             ".validate": false
+          },
+          "people": {
+            "$p": {
+              ".write": "(auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val()).exists() && $p === root.child('v2/devices/' + auth.uid + '/p').val()) || (auth != null && root.child('v2/members/' + $t + '/' + root.child('v2/devices/' + auth.uid + '/p').val() + '/role').val() === 'host' && !newData.exists())",
+              ".validate": "newData.isString() && newData.val().length > 0 && newData.val().length <= 20"
+            }
           }
         }
       },
